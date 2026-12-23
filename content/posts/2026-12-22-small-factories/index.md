@@ -1,4 +1,5 @@
 ---
+id: 192
 title: "Small Factories"
 publishedAt: "2026-12-22"
 excerpt: "Software factories were all anyone wanted to talk about at re:Invent. A factory can be one developer with a good set of skills, a team, or a whole organization. Here is where I would start."
