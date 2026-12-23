@@ -88,7 +88,7 @@ In most large organizations some of the longest waits sit outside of engineering
 
 ## Practice before the factory
 
-It would be easy to come home from a week like that and start designing the biggest factory you can dream up. Dan Shapiro's [five levels](https://simonwillison.net/2026/Jan/28/the-five-levels/) end at the dark factory, named for the robot factories that run with the lights off because nobody is in there to see. I find the idea exciting. I would still start at the small end.
+It would be easy to come home from a week like that and start designing the biggest factory you can dream up. Dan Shapiro's [five levels](https://simonwillison.net/2026/Jan/28/the-five-levels/) end at the dark factory, named for the robot factories that run with the lights off because nobody is in there to see. The idea excites me, but you can only turn the lights off once you trust what happens in the dark, and I think a team gets to that point in a small factory first, with people watching.
 
 What slows me down is a finding from [DORA](https://dora.dev/dora-report-2025/), that AI is mostly an amplifier. It magnifies what an organization already does well, and what it does badly. If your requirements are vague and your reviews are slow, a factory gives you more of both.
 
