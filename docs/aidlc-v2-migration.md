@@ -1,6 +1,6 @@
 # Migrating to AI-DLC v2: current state and plan
 
-**Status:** proposal for review. Nothing has been migrated.
+**Status:** v2.12.0 is installed, as described in PR 1 below. The pilot hasn't run yet.
 **Note:** the "current state" below was recorded before Cursor's files and `AGENTS.md` were removed in step 1.
 **Context:** this is step 3 of [the software factory proposal](software-factory.md). Pull request checks come first.
 **Researched:** 2026-12-24, against AI-DLC **v2.12.0** (tag commit `a278ff75`, latest stable).
@@ -179,6 +179,21 @@ Start a **new** single-repository cloud session after PR 1 merges, so the hooks 
 - **If it doesn't:** revert PR 1. v1 and its state file come back unchanged.
 - **Upgrades:** v2 releases often (2.11.0 to 2.12.0 took about two months). Upgrade on purpose, in
   its own PR, using the steps above without the `cp` line.
+
+### Keeping our changes through upgrades
+
+Tested by upgrading 2.11.5 to 2.12.0 with changes in place:
+
+| Change | Result |
+|---|---|
+| Rules in `aidlc/spaces/default/memory/` | Kept |
+| Our own settings in `.claude/settings.json` | Kept |
+| Our own skill in `.claude/skills/` | Kept |
+| An edit to a file AI-DLC ships | Upgrade refused and nothing changed, until the edit was removed |
+| A hand-written profile in `.claude/scopes/` | Kept, but `doctor` failed. Use an AI-DLC plugin for this. |
+
+A plugin surviving an upgrade is documented upstream but not tested here. `org.md` is never refreshed, so compare
+it with the new release's copy when upgrading.
 
 ## Risks
 
