@@ -3,6 +3,21 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-24: Step 3, AI-DLC v2 installed
+
+**Built**
+
+- AI-DLC v2.12.0 for Claude Code, committed to the repo so every new session has it.
+- Project rules that put the Working Agreement ahead of v2's defaults: pull requests only, no deployment
+  stages, nothing private in its records.
+- v1's rules are removed. Its records stay in `aidlc-docs/` as an archive.
+
+**Known limits**
+
+- v2's hooks run on every message and tool call in every session here, about 0.1 to 0.2 seconds each.
+- Its settings let Claude edit project files, search the web and start subagents without asking.
+- Not yet tried: a real piece of work. That's the pilot, and it needs a new session.
+
 ## 2026-12-24: Step 2, screenshots and live-site check
 
 **Built**

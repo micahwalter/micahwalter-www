@@ -7,7 +7,7 @@
 |---|---|
 | 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
 | 2. Cover the scary parts | Newsletter sending is done. Alarm emails are live, from the `aws` repo. Lane labels, phone-size screenshots and a stricter live-site check are built |
-| 3. AI-DLC v2 pilot | Not started |
+| 3. AI-DLC v2 pilot | v2.12.0 is installed. Next: run #10 through it in a new session |
 | 4. Scheduled upkeep | Not started |
 | 5. Operations by request | Not started |
 | 6. Automatic merges | Not started, to be earned |

@@ -72,6 +72,7 @@ test('file names cannot break out of the summary', () => {
 
 test('red: agent conventions and the photo migration script', () => {
   assert.equal(laneOf(file('aidlc-docs/workflow-conventions.md')), 'red');
+  assert.equal(laneOf(file('aidlc/spaces/default/memory/project.md')), 'red');
   assert.equal(laneOf(file('scripts/migrate-photos.js')), 'red');
 });
 

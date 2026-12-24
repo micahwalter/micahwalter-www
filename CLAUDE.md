@@ -30,6 +30,14 @@ checks the workflow files and CloudFormation templates.
 - `npm run lint` is not configured. It opens an interactive setup, so don't run it.
 - The build may rewrite `public/mastodon.json`. Don't commit that change.
 
+### Larger work: AI-DLC v2
+
+Installed in `.claude/` and on trial. Use it only when the user asks for it or types `/aidlc`. Posts and small
+changes don't need it. Rules for this repo are in `aidlc/spaces/default/memory/project.md`, and
+`docs/aidlc-v2-migration.md` explains the setup. `aidlc-docs/` is the old v1 archive.
+
+It needs a session with only this repository, because its hooks don't run otherwise.
+
 ### Cloud sessions
 
 - There are no AWS credentials here, by design. Image sync, newsletter sends and stack deploys can't run.
