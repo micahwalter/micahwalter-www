@@ -1,12 +1,12 @@
 # A small factory for micahwalter.com
 
-**Status:** step 1 of 6 is built and waiting for review. Finished work is recorded in the
+**Status:** step 1 of 6 is done and step 2 has started. Finished work is recorded in the
 [factory log](factory-log.md).
 
 | Step | Status |
 |---|---|
-| 1. Checks | Built. Needs a merge and the settings listed under "What you'd need to do" |
-| 2. Cover the scary parts | Not started |
+| 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
+| 2. Cover the scary parts | Newsletter sending is in review. Next: lane labels, phone-size screenshots, a stricter live-site check |
 | 3. AI-DLC v2 pilot | Not started |
 | 4. Scheduled upkeep | Not started |
 | 5. Operations by request | Not started |

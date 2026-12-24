@@ -361,8 +361,8 @@ blog email:send <slug> --profile www                         # send to all ACTIV
 The Lambda:
 1. Creates/updates SES template `newsletter-campaign-<id>`, appending unsubscribe + view-in-browser footer with `{{unsubscribe_link}}` / `{{view_in_browser_url}}` SES placeholders
 2. Queries `StatusIndex` on `newsletter_subscribers` for all `ACTIVE` subscribers (paginated)
-3. Checks `newsletter_sends` for idempotency — skips any subscriber already `SENT`
-4. Generates a signed 90-day unsubscribe token per subscriber
+3. Generates a signed 90-day unsubscribe token per subscriber
+4. Claims each subscriber by writing a `SENDING` record to `newsletter_sends` — skips anyone already claimed or `SENT`
 5. Sends in batches of 50 via `SendBulkTemplatedEmail`
 6. Writes `SENT`/`FAILED` records to `newsletter_sends`
 
@@ -433,6 +433,7 @@ AWS_PROFILE=www aws cloudformation deploy \
 
 ### Gotchas
 
+- **`SENDING` records that stay behind** mean SES never confirmed the outcome. They are never resent automatically, and the message goes to the dead-letter queue. Check whether those emails arrived. To resend, set the records to `FAILED` and run the send again.
 - `app/emails/[slug]/page.tsx` requires at least one non-draft email post — `generateStaticParams` returning `[]` fails with `output: export`
 - Do not include an unsubscribe link in email MDX body — the Lambda footer adds it automatically
 - `scripts/email-send.js` requires `unified`, `remark-parse`, `remark-rehype`, `rehype-stringify` (installed in package.json)
