@@ -22,6 +22,11 @@ permissions:
   id-token: write  # Required for OIDC
   contents: read
 
+# One deploy at a time, so an older build can't overwrite a newer one.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
 env:
   AWS_REGION: us-east-1
 
@@ -58,6 +63,7 @@ jobs:
       - name: Build Next.js app
         id: build
         run: |
+          set -o pipefail  # Without this, tee hides a failed build
           BUILD_START=$(date +%s)
           npm run build 2>&1 | tee build.log
           BUILD_END=$(date +%s)
@@ -74,6 +80,9 @@ jobs:
           NEXT_PUBLIC_GISCUS_CATEGORY: ${{ secrets.NEXT_PUBLIC_GISCUS_CATEGORY }}
           NEXT_PUBLIC_GISCUS_CATEGORY_ID: ${{ secrets.NEXT_PUBLIC_GISCUS_CATEGORY_ID }}
           NEXT_PUBLIC_GISCUS_REPO_ID: ${{ secrets.NEXT_PUBLIC_GISCUS_REPO_ID }}
+
+      - name: Record the commit being deployed
+        run: echo "{\"commit\":\"$GITHUB_SHA\"}" > out/version.json
 
       - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4
@@ -113,6 +122,9 @@ jobs:
           aws cloudfront create-invalidation \
             --distribution-id ${{ env.CLOUDFRONT_DISTRIBUTION_ID }} \
             --paths "/*"
+
+      - name: Check the live site
+        run: node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit "$GITHUB_SHA"
 
       - name: Deployment summary
         run: |

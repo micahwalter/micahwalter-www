@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test scripts/*.test.js scripts/ci/*.test.js infra/cloudfront/*.test.js infra/photo-upload-lambdas/src/lib/*.test.js",
     "blog": "node cli/index.js",
     "optimize-images": "node scripts/optimize-images.js",
     "copy-images-local": "node scripts/copy-images-local.js",

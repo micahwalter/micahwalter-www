@@ -1,6 +1,7 @@
 # Migrating to AI-DLC v2: current state and plan
 
 **Status:** proposal for review. Nothing has been migrated.
+**Note:** the "current state" below was recorded before Cursor's files and `AGENTS.md` were removed in step 1.
 **Context:** this is step 3 of [the software factory proposal](software-factory.md). Pull request checks come first.
 **Researched:** 2026-12-24, against AI-DLC **v2.12.0** (tag commit `a278ff75`, latest stable).
 
@@ -150,12 +151,12 @@ Let v2 write a new code description the first time it needs one; the v1 version 
 
    The checksum catches a damaged download. It does not prove who published it. The `cp` is safe
    today because the repo has no `.claude/`; check again if that changes.
-4. Remove `.aidlc-rule-details/` and, if step 1 of the factory hasn't already, all of `.cursor/`.
+4. Remove `.aidlc-rule-details/`. Nothing loads it now that `.cursor/` is gone.
 5. Put the rules worth keeping from `workflow-conventions.md` in `CLAUDE.md`: GitHub Issues is the
    backlog, post IDs come from the PR workflow, deployment happens on merge. Leave the original file,
    because a post links to it.
-6. Write the outcome of decision 3 into `CLAUDE.md`, which doesn't mention the publish gate today.
-   Move anything else still useful from `AGENTS.md` there too; most of it describes Cursor's machines.
+6. Write the outcome of decision 3 into the Working Agreement in `CLAUDE.md`, which now holds the publish
+   gate.
 
 Merging this should not deploy the site: none of these paths trigger a deploy workflow.
 

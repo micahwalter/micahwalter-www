@@ -1,6 +1,16 @@
 # A small factory for micahwalter.com
 
-**Status:** proposal. Merging this means agreeing on the direction, nothing more.
+**Status:** step 1 of 6 is built and waiting for review. Finished work is recorded in the
+[factory log](factory-log.md).
+
+| Step | Status |
+|---|---|
+| 1. Checks | Built. Needs a merge and the settings listed under "What you'd need to do" |
+| 2. Cover the scary parts | Not started |
+| 3. AI-DLC v2 pilot | Not started |
+| 4. Scheduled upkeep | Not started |
+| 5. Operations by request | Not started |
+| 6. Automatic merges | Not started, to be earned |
 
 ## The idea
 
@@ -10,7 +20,9 @@ GitHub Actions checks and deploys it. Copilot reviews it. You make the decisions
 Claude Code replaces Cursor completely. [AI-DLC v2](aidlc-v2-migration.md) becomes the method for
 larger work, one part of the factory.
 
-## Where things stand
+## Where things stood
+
+This is the starting point, before step 1.
 
 The last stretch is already automated: merging to `main` builds and deploys the site and the Lambdas.
 Everything that would let you trust that without watching is missing.
@@ -102,8 +114,8 @@ checks. Its approvals also need a live reply from you, so scheduled tasks won't 
 ### A detail for step 1
 
 `allocate-post-ids.yml` commits to a post's branch using GitHub's built-in token, and those commits
-don't start other workflows. If checks become required, new posts would get stuck waiting. Step 1 has to
-handle that.
+don't start other workflows. If checks become required, new posts would get stuck waiting. So that
+workflow now starts the checks itself. The first new post after merging will be its first real test.
 
 ## What you'd need to do
 
@@ -111,7 +123,7 @@ These are settings I can't change from a session. All of them are for step 1.
 
 1. Install the Claude GitHub App on this repo, from <https://claude.ai/connect-github>.
 2. Turn on automatic Copilot review, with "Review new pushes", in the repo's ruleset settings.
-3. After the checks have run once, make them required for `main`.
+3. In the same ruleset, require the status check named **Checks passed**.
 
 ## How we'll know it works
 
@@ -138,6 +150,7 @@ results to wait for.
 
 - Whether repository hooks run in scheduled tasks
 - Whether a cloud session can start a GitHub Actions job, which step 5 depends on
+- Whether starting checks from the post ID workflow satisfies the required check
 - What Copilot review will cost on your plan; it uses AI credits per review
 
 ## Sources
