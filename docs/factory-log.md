@@ -15,13 +15,19 @@ What was done, why, and what we learned. Newest first. The plan is in
 - The rules also look inside code changes for photo coordinates, subscribers, email sending,
   credentials and deletions.
   That catches sensitive code in new files, at the cost of the odd label that's too strict.
-- Deleting anything under `content/` is red, and so is moving a post to where the site won't load it.
+- Deleting anything under `content/` is red, and so is turning a published page into a draft or
+  moving it to where the site won't load it.
+- It runs on `pull_request`. The first version used `pull_request_target`, which GitHub has blocked in
+  public repos since December 2, 2026, so it would never have run.
 - The label is advice. It doesn't block merging, and automatic merges (step 6) shouldn't trust it alone,
   because anyone who can edit labels can change it.
 
 **Known limits**
 
 - It starts working on the first pull request after it merges.
+- Pull requests from forks aren't labelled, because their token can't write.
+- A pull request that edits `lane-label.yml` itself could change its own label. Only people with push
+  access can do that, and they could edit the label by hand anyway.
 - A place name shown with a photo isn't treated as sensitive. Only coordinates and the main photo
   location files are.
 

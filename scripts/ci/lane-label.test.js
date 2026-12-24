@@ -153,3 +153,33 @@ test('reads every page of files', () => {
     assert.equal((await labelPullRequest(opts)).lane, 'red');
   });
 });
+
+test('red: scripts that publish to production or handle photo metadata, and the lane rules', () => {
+  for (const f of ['scripts/publish-static-html-routing-function.js', 'scripts/optimize-images.js', 'docs/software-factory.md']) {
+    assert.equal(laneOf(file(f)), 'red', f);
+  }
+});
+
+test('red: GPS helpers, kept photo metadata and data deletion in any code file', () => {
+  for (const line of ['extractGps(buffer)', 'sharp(a).withMetadata()', 'image.keepExif()', 'new DeleteCommand({})',
+    'new DeleteItemCommand({})', '{ DeleteRequest: { Key } }', 's3.deleteObject({})']) {
+    assert.equal(laneOf(file('scripts/new.js', { patch: `@@\n+${line}` })), 'red', line);
+  }
+});
+
+test('turning published content into a draft is red, other draft edits are not', () => {
+  const lane = (patch, extra) => laneOf(file('content/sketches/x/index.md', { patch, ...extra }));
+  assert.equal(lane('@@\n-draft: false\n+draft: true'), 'red');
+  assert.equal(lane('@@\n title: x\n+draft: true'), 'red');
+  assert.equal(lane('@@\n-draft: true\n+draft: false'), 'yellow');
+  assert.equal(lane('@@\n draft: true\n+more'), 'yellow');
+  assert.equal(lane('@@\n+draft: true', { status: 'added' }), 'yellow');
+  assert.equal(lane(undefined, { changes: 9000 }), 'red');
+});
+
+test('moving a sketch or gallery where the site stops loading it is red', () => {
+  const lane = (from, to) => laneOf(file(to, { status: 'renamed', previous_filename: from }));
+  assert.equal(lane('content/sketches/a/index.md', 'content/sketches/a/archive.md'), 'red');
+  assert.equal(lane('content/galleries/a/index.md', 'content/posts/a/index.md'), 'red');
+  assert.equal(lane('content/sketches/a/index.md', 'content/sketches/b/index.md'), 'yellow');
+});

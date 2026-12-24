@@ -70,12 +70,14 @@ A check labels each pull request by the files it touches. The strictest lane win
 - newsletter sends
 - photo location and subscriber data
 - deleting data
-- the factory's own rules: `CLAUDE.md`, `.claude/`, Copilot instructions
+- the factory's own rules: `CLAUDE.md`, `.claude/`, Copilot instructions, this file
 
 Posts stay yellow because they're published in your voice.
 
 `lane-label.yml` adds the label, using the rules in `scripts/ci/lane-label.js`. Its run summary says which
-files decided the lane. It always runs the copy on `main`, so a pull request can't change its own lane.
+files decided the lane. It uses the rules on `main`, so changing them in
+a pull request doesn't change that pull request's lane. Pull requests from forks aren't labelled, so read
+those with care.
 Dependency updates are yellow for now; step 4 will teach it to recognise patch-level ones.
 
 **Earning automatic merges:** after 20 green pull requests in a row with no revert or follow-up fix.
