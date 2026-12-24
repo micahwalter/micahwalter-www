@@ -1,6 +1,7 @@
 # Migrating to AI-DLC v2: current state and plan
 
 **Status:** proposal for review. Nothing has been migrated.
+**Context:** this is step 3 of [the software factory proposal](software-factory.md). Pull request checks come first.
 **Researched:** 2026-12-24, against AI-DLC **v2.12.0** (tag commit `a278ff75`, latest stable).
 
 ## Summary
@@ -23,13 +24,14 @@ Four findings shape the plan:
 
 ### Decisions for you
 
+Decided: **Claude Code only.** Cursor is no longer used here.
+
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | Which tools get v2? | Claude Code first. Add Cursor later only if you still use it for development. |
-| 2 | How is v2 installed? | Copy channel, committed to the repo. Cost: 393 files, about 16 MB (4 MB compressed). |
-| 3 | What happens to v1 records? | Keep `aidlc-docs/` in place as a read-only archive and rename its state file. |
-| 4 | Does "ask before commit" still apply in the cloud? | Allow commits and pushes to the session's own branch. Keep approval for merging. |
-| 5 | Are you happy publishing v2's audit trail? | Decide before the pilot. This repo is public, and v2 commits your requests and replies. |
+| 1 | How is v2 installed? | Copy channel, committed to the repo. Cost: 393 files, about 16 MB (4 MB compressed). |
+| 2 | What happens to v1 records? | Keep `aidlc-docs/` in place as a read-only archive and rename its state file. |
+| 3 | Does "ask before commit" still apply in the cloud? | Allow commits and pushes to the session's own branch. Keep approval for merging. |
+| 4 | Are you happy publishing v2's audit trail? | Decide before the pilot. This repo is public, and v2 commits your requests and replies. |
 
 ## Current state (v1)
 
@@ -71,7 +73,7 @@ conversation**, so that is what the pilot is for.
 | Test | Result |
 |---|---|
 | Standard installer | **Failed**: `release provenance verification failed`. Blocked: `tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com`. |
-| Copy-channel archive | SHA-256 passed. For Claude Code and Cursor, every shipped file matches what I built from the v2.12.0 tag. |
+| Copy-channel archive | SHA-256 passed. For Claude Code, every shipped file matches what I built from the v2.12.0 tag. |
 | Set up for Claude Code | Worked. Adds `.claude/`, `aidlc/` and `.gitattributes`, and appends a block to `.gitignore`. |
 | `doctor` after setup | 0 problems, 3 expected warnings |
 | Bun, which the copy channel needs | 1.4.5 is preinstalled; the minimum is 1.4.4 |
@@ -79,7 +81,6 @@ conversation**, so that is what the pilot is for.
 | Start work, commit, resume from a fresh clone | Worked. v2 found the work and asked whether to continue it. |
 | Engine with no hooks running | Stopped, and said hooks are off |
 | Hook overhead | About 0.1-0.2 seconds per hook call |
-| Add Cursor alongside Claude Code | Setup worked, `doctor` found 0 problems |
 
 ### Constraints
 
@@ -149,13 +150,12 @@ Let v2 write a new code description the first time it needs one; the v1 version 
 
    The checksum catches a damaged download. It does not prove who published it. The `cp` is safe
    today because the repo has no `.claude/`; check again if that changes.
-4. Remove `.aidlc-rule-details/` and `.cursor/rules/ai-dlc-workflow.mdc`. The second one says it
-   overrides all other workflows, so it would compete with v2 in Cursor.
+4. Remove `.aidlc-rule-details/` and, if step 1 of the factory hasn't already, all of `.cursor/`.
 5. Put the rules worth keeping from `workflow-conventions.md` in `CLAUDE.md`: GitHub Issues is the
    backlog, post IDs come from the PR workflow, deployment happens on merge. Leave the original file,
    because a post links to it.
-6. Update the publish gate in `AGENTS.md` and the Cursor rule to match decision 4. Add the outcome to
-   `CLAUDE.md`, which doesn't mention the gate today.
+6. Write the outcome of decision 3 into `CLAUDE.md`, which doesn't mention the publish gate today.
+   Move anything else still useful from `AGENTS.md` there too; most of it describes Cursor's machines.
 
 Merging this should not deploy the site: none of these paths trigger a deploy workflow.
 
@@ -172,7 +172,7 @@ Start a **new** single-repository cloud session after PR 1 merges, so the hooks 
 
 ### Afterwards
 
-- **If it works:** run `/aidlc-practices-discovery` to fill in `team.md`, and decide on Cursor.
+- **If it works:** run `/aidlc-practices-discovery` to fill in `team.md`.
 - **If it doesn't:** revert PR 1. v1 and its state file come back unchanged.
 - **Upgrades:** v2 releases often (2.11.0 to 2.12.0 took about two months). Upgrade on purpose, in
   its own PR, using the steps above without the `cp` line.
