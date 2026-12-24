@@ -25,14 +25,17 @@ Four findings shape the plan:
 
 ### Decisions for you
 
-Decided: **Claude Code only.** Cursor is no longer used here.
+Decided:
+
+- **Claude Code only.** Cursor is no longer used here.
+- **Claude can commit and push to its own branches without asking.** Opening a pull request and merging
+  still need approval.
 
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | How is v2 installed? | Copy channel, committed to the repo. Cost: 393 files, about 16 MB (4 MB compressed). |
 | 2 | What happens to v1 records? | Keep `aidlc-docs/` in place as a read-only archive and rename its state file. |
-| 3 | Does "ask before commit" still apply in the cloud? | Allow commits and pushes to the session's own branch. Keep approval for merging. |
-| 4 | Are you happy publishing v2's audit trail? | Decide before the pilot. This repo is public, and v2 commits your requests and replies. |
+| 3 | Are you happy publishing v2's audit trail? | Decide before the pilot. This repo is public, and v2 commits your requests and replies. |
 
 ## Current state (v1)
 
@@ -90,7 +93,7 @@ conversation**, so that is what the pilot is for.
   repository to a running session.
 - **Containers are temporary.** Files that exist only in a reclaimed container are lost. Commit and
   push at each approval. Parallel builds use local worktrees, so prefer one unit at a time.
-- **The current publish gate works against this.** "Never commit without approval" means that an idle
+- **The old publish gate worked against this (now changed).** "Never commit without approval" means that an idle
   session can lose work. Claude Code also has a hook here that prompts for uncommitted work.
 - **Each session is a new clone.** v2 doesn't commit which item is selected, so expect one
   "carry on with this?" question. Each session also adds its own audit file.
@@ -155,8 +158,7 @@ Let v2 write a new code description the first time it needs one; the v1 version 
 5. Put the rules worth keeping from `workflow-conventions.md` in `CLAUDE.md`: GitHub Issues is the
    backlog, post IDs come from the PR workflow, deployment happens on merge. Leave the original file,
    because a post links to it.
-6. Write the outcome of decision 3 into the Working Agreement in `CLAUDE.md`, which now holds the publish
-   gate.
+6. Check that v2's own commit steps fit the Working Agreement in `CLAUDE.md`.
 
 Merging this should not deploy the site: none of these paths trigger a deploy workflow.
 

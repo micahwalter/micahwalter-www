@@ -7,8 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This repo is becoming a small software factory run through Claude Code, usually from a phone. The plan and
 its current status are in `docs/software-factory.md`. Record finished factory work in `docs/factory-log.md`.
 
-- **Do not commit, push, or create or update a pull request without the user's approval.** Finish the
-  work, summarize it, and ask. Approval covers the task it was given for, not later work.
+- **Commit and push to your own `claude/` branch without asking**, including when it has an open pull
+  request. Push finished steps as you go; unpushed work is lost when a cloud session ends.
+- **Ask before opening a pull request**, and before pushing to any other branch. Never push to `main`.
 - **Never merge** unless the user asks for that specific merge.
 - Always point out changes to `infra/`, `.github/`, permissions, secrets, newsletter sending, photo
   location, subscriber data, or this file. The user reviews those personally.

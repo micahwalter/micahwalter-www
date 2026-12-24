@@ -37,8 +37,8 @@ What was done, why, and what we learned. Newest first. The plan is in
 - A failed live check reports the problem but doesn't roll back. Reverting the pull request is the way
   back for now. Step 5 adds a rollback job.
 - CloudFormation warnings don't fail the checks, only errors do. There are warnings today.
-- The rule to ask before committing or pushing moved to `CLAUDE.md` unchanged in effect. Relaxing it for
-  Claude's own branches is still an open question.
+- Claude can commit and push to its own `claude/` branches without asking. Opening a pull request and
+  merging still need approval. Cloud sessions lose unpushed work, and asking each time is slow by phone.
 
 **Noticed, not changed**
 
