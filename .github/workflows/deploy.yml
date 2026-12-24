@@ -124,7 +124,7 @@ jobs:
             --paths "/*"
 
       - name: Check the live site
-        run: node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit "$GITHUB_SHA"
+        run: node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit "$GITHUB_SHA" --dir out
 
       - name: Deployment summary
         run: |

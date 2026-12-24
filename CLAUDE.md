@@ -212,7 +212,7 @@ The build runs in this order:
 3. **Deployment** (GitHub Actions):
    - Syncs `/out` to S3 with cache headers
    - Invalidates CloudFront cache
-   - Waits for the new version to go live, then checks key pages (`scripts/ci/check-live-site.js`)
+   - Waits for the new version to go live, then checks that key pages match the build (`scripts/ci/check-live-site.js`)
    - Takes ~3-4 minutes total
 
 ## Code Syntax Highlighting
