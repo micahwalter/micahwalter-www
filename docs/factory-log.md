@@ -7,7 +7,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Built**
 
-- 12 Go tests for the Lambda that sends the newsletter, and 12 Node tests for `blog email:send`. They use
+- 15 Go tests for the Lambda that sends the newsletter, and 12 Node tests for `blog email:send`. They use
   the real AWS clients against fake servers, so they can't send anything.
 - They cover three promises: nobody gets an issue twice, unsubscribed readers get nothing, and a test send
   reaches only the test address.
@@ -21,6 +21,10 @@ What was done, why, and what we learned. Newest first. The plan is in
   failed after accepting the batch. The Lambda now claims each reader before sending.
 - **Some readers were marked as sent when SES had refused them**, for example when throttled. They're now
   marked as failed, so running the send again reaches them.
+
+- **Copilot's first review found four real gaps** in the first version of these fixes: two where AWS saves a
+  record but its reply gets lost, one where an unsaved result wasn't reported, and one where an unfamiliar SES
+  status counted as a failure. All four are fixed, with tests.
 
 **Decisions**
 

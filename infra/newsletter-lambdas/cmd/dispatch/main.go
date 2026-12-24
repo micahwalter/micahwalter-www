@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -140,15 +141,17 @@ func dispatch(ctx context.Context, detail evts.NewsletterSendRequestedDetail) er
 
 	var sent, skipped, failed, unconfirmed, errored int
 	var batch []sestypes.BulkEmailDestination
+	var claims []*dynamo.SendRecord // one per batch entry
 
-	record := func(email, status, reason string) {
-		rec := &dynamo.SendRecord{EmailID: detail.EmailID, Email: email, Status: status, FailureReason: reason}
+	finish := func(rec *dynamo.SendRecord, status, reason string) {
+		rec.Status, rec.FailureReason = status, reason
 		if status == dynamo.SendStatusSent {
 			rec.SentAt = time.Now().UTC().Format(time.RFC3339)
 		}
 		// If this fails the record stays SENDING, which still prevents a resend.
-		if err := sendsDB.PutSend(ctx, rec); err != nil {
-			slog.Error("dispatch: failed to write send record", "email", email, "status", status, "err", err)
+		if err := sendsDB.FinishSend(ctx, rec); err != nil {
+			slog.Error("dispatch: failed to write send record", "email", rec.Email, "status", status, "err", err)
+			errored++
 		}
 	}
 
@@ -161,8 +164,8 @@ func dispatch(ctx context.Context, detail evts.NewsletterSendRequestedDetail) er
 			// Release the claims only when SES definitely refused the batch.
 			// Otherwise it may have been sent, so leave the records as SENDING.
 			if rejectedBySES(err) {
-				for _, dest := range batch {
-					record(dest.Destination.ToAddresses[0], dynamo.SendStatusFailed, "batch rejected by SES")
+				for _, claim := range claims {
+					finish(claim, dynamo.SendStatusFailed, "batch rejected by SES")
 				}
 			}
 			return err
@@ -170,18 +173,23 @@ func dispatch(ctx context.Context, detail evts.NewsletterSendRequestedDetail) er
 		if len(results) != len(batch) {
 			return fmt.Errorf("SES returned %d results for %d recipients", len(results), len(batch))
 		}
-		for i, dest := range batch {
-			email := dest.Destination.ToAddresses[0]
-			if results[i].Status == sestypes.BulkEmailStatusSuccess {
-				record(email, dynamo.SendStatusSent, "")
+		for i, claim := range claims {
+			status := results[i].Status
+			switch {
+			case status == sestypes.BulkEmailStatusSuccess:
+				finish(claim, dynamo.SendStatusSent, "")
 				sent++
-			} else {
-				record(email, dynamo.SendStatusFailed,
-					fmt.Sprintf("%s: %s", results[i].Status, aws.ToString(results[i].Error)))
+			case slices.Contains(status.Values(), status):
+				finish(claim, dynamo.SendStatusFailed,
+					fmt.Sprintf("%s: %s", status, aws.ToString(results[i].Error)))
 				failed++
+			default:
+				// Not a status we know, so it doesn't prove the email wasn't sent.
+				slog.Error("dispatch: unknown SES status", "email", claim.Email, "status", status)
+				unconfirmed++
 			}
 		}
-		batch = batch[:0]
+		batch, claims = batch[:0], claims[:0]
 		return nil
 	}
 
@@ -194,14 +202,14 @@ func dispatch(ctx context.Context, detail evts.NewsletterSendRequestedDetail) er
 		}
 
 		// Claim before sending, so no other run can email this person too.
-		claimed, status, err := sendsDB.ClaimSend(ctx, detail.EmailID, sub.Email)
+		rec, claimed, err := sendsDB.ClaimSend(ctx, detail.EmailID, sub.Email)
 		if err != nil {
 			slog.Error("dispatch: failed to claim send", "email", sub.Email, "err", err)
 			errored++
 			continue
 		}
 		if !claimed {
-			if status == dynamo.SendStatusSending {
+			if rec.Status == dynamo.SendStatusSending {
 				unconfirmed++
 			} else {
 				skipped++
@@ -215,6 +223,7 @@ func dispatch(ctx context.Context, detail evts.NewsletterSendRequestedDetail) er
 			"view_in_browser_url": detail.ViewInBrowserURL,
 		})
 
+		claims = append(claims, rec)
 		batch = append(batch, sestypes.BulkEmailDestination{
 			Destination: &sestypes.Destination{
 				ToAddresses: []string{sub.Email},

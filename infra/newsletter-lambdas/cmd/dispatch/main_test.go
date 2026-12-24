@@ -34,15 +34,17 @@ type fakeAWS struct {
 
 	subscribers map[string]string // email -> status
 	records     map[string]string // email -> status in newsletter_sends
+	claims      map[string]string // email -> claim ID in newsletter_sends
 	delivered   map[string]int    // email -> emails SES accepted
 	batches     []int             // recipients in each SES call
 	links       map[string]string // email -> unsubscribe link
 	htmlBody    string
 
-	pageSize      int                                      // query page size, 0 = all
-	recipientFail map[string]string                        // email -> SES per-recipient status
-	sesResponse   func(call int) (status int, accept bool) // whole-call failures
-	failWrite     func(status string) bool                 // newsletter_sends write failures
+	pageSize      int                                         // query page size, 0 = all
+	recipientFail map[string]string                           // email -> SES per-recipient status
+	sesResponse   func(call int) (status int, accept bool)    // whole-call failures
+	failWrite     func(status string) bool                    // newsletter_sends write failures
+	afterWrite    func(email, status string) (loseReply bool) // runs once a record is saved
 	subscriberOps int
 }
 
@@ -51,6 +53,7 @@ func newFakeAWS(t *testing.T) *fakeAWS {
 		t:             t,
 		subscribers:   map[string]string{},
 		records:       map[string]string{},
+		claims:        map[string]string{},
 		delivered:     map[string]int{},
 		links:         map[string]string{},
 		recipientFail: map[string]string{},
@@ -152,15 +155,30 @@ func (f *fakeAWS) put(w http.ResponseWriter, in map[string]any) {
 		if exists && current != attr(in, "ExpressionAttributeValues", ":failed") {
 			out := map[string]any{"__type": "ConditionalCheckFailedException"}
 			if in["ReturnValuesOnConditionCheckFailure"] == "ALL_OLD" {
-				out["Item"] = map[string]any{"email": s(email), "status": s(current)}
+				out["Item"] = map[string]any{"email": s(email), "status": s(current), "claimId": s(f.claims[email])}
 			}
 			writeJSON(w, 400, out)
+			return
+		}
+	case "claimId = :claim":
+		if f.claims[email] != attr(in, "ExpressionAttributeValues", ":claim") {
+			writeJSON(w, 400, map[string]any{"__type": "ConditionalCheckFailedException"})
 			return
 		}
 	default:
 		f.t.Errorf("fake does not support condition %q", in["ConditionExpression"])
 	}
 	f.records[email] = status
+	f.claims[email] = attr(in, "Item", "claimId")
+	if f.afterWrite != nil && f.afterWrite(email, status) {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			f.t.Error(err)
+			return
+		}
+		conn.Close()
+		return
+	}
 	writeJSON(w, 200, map[string]any{})
 }
 
@@ -364,9 +382,59 @@ func TestDoesNotDuplicateWhenRecordingFails(t *testing.T) {
 	f := newFakeAWS(t)
 	f.addActive(3)
 	f.failWrite = func(status string) bool { return status == dynamo.SendStatusSent }
-	send(t, "")
+	if !send(t, "") {
+		t.Error("an unsaved result should be reported as a failure")
+	}
 	send(t, "")
 	f.assertEachGotOne()
+}
+
+// The SDK repeats a write when the reply is lost, so a claim can meet itself.
+func TestClaimSurvivesLostReply(t *testing.T) {
+	f := newFakeAWS(t)
+	f.addActive(1)
+	lost := false
+	f.afterWrite = func(_, status string) bool {
+		lose := status == dynamo.SendStatusSending && !lost
+		lost = lost || lose
+		return lose
+	}
+	if send(t, "") {
+		t.Error("send should succeed")
+	}
+	f.assertEachGotOne()
+}
+
+// A repeated FAILED write must not undo a newer run that has sent the email.
+func TestLateFailureDoesNotOverwriteNewerSend(t *testing.T) {
+	f := newFakeAWS(t)
+	f.addActive(1)
+	f.recipientFail[addr(0)] = "AccountThrottled"
+	replaced := false
+	f.afterWrite = func(email, status string) bool {
+		if status != dynamo.SendStatusFailed || replaced {
+			return false
+		}
+		replaced = true
+		f.records[email], f.claims[email] = dynamo.SendStatusSent, "newer-run"
+		return true
+	}
+	send(t, "")
+	if got := f.records[addr(0)]; got != dynamo.SendStatusSent {
+		t.Errorf("record = %q, want SENT", got)
+	}
+}
+
+func TestUnknownSESStatusIsNotResent(t *testing.T) {
+	f := newFakeAWS(t)
+	f.addActive(2)
+	f.recipientFail[addr(0)] = "SomethingNew"
+	if !send(t, "") {
+		t.Error("unknown outcome should be reported as a failure")
+	}
+	if got := f.records[addr(0)]; got != dynamo.SendStatusSending {
+		t.Errorf("record = %q, want SENDING", got)
+	}
 }
 
 func TestDoesNotSendWithoutARecord(t *testing.T) {
