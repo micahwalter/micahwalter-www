@@ -6,7 +6,7 @@
 | Step | Status |
 |---|---|
 | 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
-| 2. Cover the scary parts | Newsletter sending is done. Alarm emails are built and need a one-time setup in AWS. Next: lane labels, phone-size screenshots, a stricter live-site check |
+| 2. Cover the scary parts | Newsletter sending is done. Alarm emails moved to the `aws` repo and are in review there. Next: lane labels, phone-size screenshots, a stricter live-site check |
 | 3. AI-DLC v2 pilot | Not started |
 | 4. Scheduled upkeep | Not started |
 | 5. Operations by request | Not started |

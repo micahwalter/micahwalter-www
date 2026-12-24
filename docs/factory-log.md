@@ -7,22 +7,27 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Built**
 
-- `infra/alerts.yml` emails you when any CloudWatch alarm goes off. It has to be set up once by hand:
-  see "Alarm Emails" in the README.
+- An email when any CloudWatch alarm goes off, in both regions. It lives in the `micahwalter/aws` repo as the
+  `org-alarm-alerts` StackSet, deployed by GitHub Actions there.
 
 **Decisions**
 
 - One rule per region watches every alarm, instead of adding an email action to each of the 20. New alarms
   are covered automatically, and the newsletter, photo and ticket stacks don't change.
-- GitHub Actions doesn't deploy it. That would mean giving the deploy role more permissions, for something
-  that should rarely change.
+- It was first merged here as `infra/alerts.yml`, to be set up by hand. It moved because it covers the whole
+  AWS account, and the `aws` repo can already deploy it without new permissions.
 - It emails when an alarm goes off, not when it recovers. Auto-scaling alarms are left out because they're
   expected to go off.
 
+**Learned**
+
+- Infrastructure should be CloudFormation deployed from GitHub Actions, not set up by hand. Anything
+  account-wide belongs in the `aws` repo.
+
 **Known limits**
 
-- Not yet tried on real AWS. The README has a test to run after setup.
-- Alarms that were already on when this is set up don't send an email. Check the console once.
+- Not yet tried on real AWS. Each region's confirmation email has to be clicked before alerts arrive.
+- Alarms that were already on at deploy time don't send an email. Check the console once.
 
 ## 2026-12-24: Step 2, newsletter sending
 
@@ -68,7 +73,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 **Noticed, not changed**
 
 - **None of the CloudWatch alarms notify anyone.** They change colour in the AWS console and nothing more.
-  That includes the alarm for an incomplete newsletter send. Fixed by the alarm emails above, once set up.
+  That includes the alarm for an incomplete newsletter send. Fixed by the alarm emails above, once deployed.
 
 ## 2026-12-24: Step 1, checks
 
