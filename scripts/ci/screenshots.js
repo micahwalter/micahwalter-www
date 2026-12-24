@@ -20,7 +20,8 @@ const MAX_HEIGHT = 3000; // Long posts are cut off here
 const MAX_PAGES = 12;
 const PORT = 3000; // The photo API only answers www.micahwalter.com and localhost:3000
 
-const SHARED = /^(components|lib)\/|^app\/[^/]+$|^(tailwind|next|postcss)\.config\.|^package(-lock)?\.json$/;
+// Code behind every page, or this tool itself
+const SHARED = /^(components|lib)\/|^scripts\/ci\/screenshots\.js$|^\.github\/workflows\/screenshots\.yml$|^app\/[^/]+$|^(tailwind|next|postcss)\.config\.|^package(-lock)?\.json$/;
 
 // The built page for a URL, or null. Placeholder pages only work on the live site.
 function builtPage(dir, url) {

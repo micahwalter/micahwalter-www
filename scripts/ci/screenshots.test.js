@@ -54,6 +54,11 @@ test('shared code shows the main pages', () => {
   }
 });
 
+test('changing the screenshot tool shows the main pages, so it gets tried out', () => {
+  assert.deepEqual(pages('scripts/ci/screenshots.js').urls, SITE);
+  assert.deepEqual(pages('.github/workflows/screenshots.yml').urls, SITE);
+});
+
 test('changes that affect no page show nothing', () => {
   assert.deepEqual(pages('docs/a.md', 'infra/infra.yml', 'scripts/x.js'), { urls: [], notes: [] });
 });
