@@ -1,0 +1,69 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Emails someone when any CloudWatch alarm in this region goes off. New alarms
+  are covered automatically. Deploy once per region (us-east-1 and us-east-2).
+
+Parameters:
+
+  AlertEmail:
+    Type: String
+    Description: Where to send alerts. AWS emails a confirmation link first.
+
+Resources:
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: micahwalter-alerts
+      DisplayName: micahwalter.com alerts
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  # No Condition here on purpose: EventBridge can't publish to a topic whose
+  # policy has one.
+  AlertsTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref AlertsTopic
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowEventBridge
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AlertsTopic
+
+  AlarmRule:
+    Type: AWS::Events::Rule
+    DependsOn: AlertsTopicPolicy
+    Properties:
+      Name: micahwalter-alarm-alerts
+      Description: Email every CloudWatch alarm that goes off
+      EventPattern:
+        source:
+          - aws.cloudwatch
+        detail-type:
+          - CloudWatch Alarm State Change
+        detail:
+          alarmName:
+            # Created by AWS auto scaling, and expected to go off.
+            - anything-but:
+                prefix: TargetTracking-
+          state:
+            value:
+              - ALARM
+      Targets:
+        - Id: AlertsTopic
+          Arn: !Ref AlertsTopic
+          InputTransformer:
+            InputPathsMap:
+              name: $.detail.alarmName
+              reason: $.detail.state.reason
+              region: $.region
+            InputTemplate: >-
+              "<name> went off in <region>. <reason>
+              https://<region>.console.aws.amazon.com/cloudwatch/home?region=<region>#alarmsV2:alarm/<name>"

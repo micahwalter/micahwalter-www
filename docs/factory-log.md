@@ -3,7 +3,30 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-24: Step 2, alarm emails
+
+**Built**
+
+- `infra/alerts.yml` emails you when any CloudWatch alarm goes off. It has to be set up once by hand:
+  see "Alarm Emails" in the README.
+
+**Decisions**
+
+- One rule per region watches every alarm, instead of adding an email action to each of the 20. New alarms
+  are covered automatically, and the newsletter, photo and ticket stacks don't change.
+- GitHub Actions doesn't deploy it. That would mean giving the deploy role more permissions, for something
+  that should rarely change.
+- It emails when an alarm goes off, not when it recovers. Auto-scaling alarms are left out because they're
+  expected to go off.
+
+**Known limits**
+
+- Not yet tried on real AWS. The README has a test to run after setup.
+- Alarms that were already on when this is set up don't send an email. Check the console once.
+
 ## 2026-12-24: Step 2, newsletter sending
+
+**After merging:** the site and newsletter deploys both succeeded.
 
 **Built**
 
@@ -45,7 +68,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 **Noticed, not changed**
 
 - **None of the CloudWatch alarms notify anyone.** They change colour in the AWS console and nothing more.
-  That includes the alarm for an incomplete newsletter send. Step 4 needs this fixed.
+  That includes the alarm for an incomplete newsletter send. Fixed by the alarm emails above, once set up.
 
 ## 2026-12-24: Step 1, checks
 

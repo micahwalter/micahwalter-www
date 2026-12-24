@@ -1065,6 +1065,36 @@ The subscribe endpoint is protected by a signed form token mechanism. Before the
 - IAM Role with OIDC provider
 - Least-privilege permissions for S3 and CloudFront
 
+**Alerts Stack (`infra/alerts.yml`, us-east-1 and us-east-2):**
+- Emails you when any CloudWatch alarm in the region goes off, including alarms added later
+
+### Alarm Emails
+
+GitHub Actions doesn't deploy this stack, so set it up once by hand. It works from a phone: sign in to the
+AWS console, open CloudShell, and paste this with your own address. No AWS profile is needed there.
+
+```bash
+EMAIL=you@example.com
+curl -fsSO https://raw.githubusercontent.com/micahwalter/micahwalter-www/main/infra/alerts.yml
+for region in us-east-1 us-east-2; do
+  aws cloudformation deploy --stack-name micahwalter-alerts --template-file alerts.yml \
+    --region $region --parameter-overrides AlertEmail=$EMAIL
+done
+```
+
+AWS then sends two confirmation emails, one per region. **Nothing arrives until you click the link in each.**
+
+To test it, set off an alarm by hand. It changes nothing else, and resets itself within a few minutes:
+
+```bash
+for region in us-east-1 us-east-2; do
+  aws cloudwatch set-alarm-state --alarm-name newsletter-subscribe-fn-errors \
+    --state-value ALARM --state-reason "Testing alarm emails" --region $region
+done
+```
+
+Run the first block again after changing `infra/alerts.yml`.
+
 ### Initial Infrastructure Setup
 
 ```bash
