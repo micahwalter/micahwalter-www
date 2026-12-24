@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { builtPage, pagesFor, report } = require('./screenshots');
+const { builtPage, pagesFor, report, saveImages } = require('./screenshots');
 
 let root;
 const write = (name, body = '') => {
@@ -18,7 +18,7 @@ before(() => {
   write('out/posts.json', '[{"slug":"march","type":"email"},{"slug":"newest","type":"blog"}]');
   for (const p of ['index', 'posts', 'photos', 'newsletter', 'exposures', '2025', '2026', 'about', 'posts/newest',
     'posts/hello', 'emails/march', 'sketches/wave', 'topics/ai', 'topics/aws', '2026/04', '2026/12',
-    'exposures/0', 'photos/0', 'galleries/_placeholder', 'tags/_placeholder', 'tags']) write(`out/${p}.html`);
+    'exposures/0', 'photos/0', 'galleries/_placeholder', 'tags/_placeholder', 'tags', '404', 'micro']) write(`out/${p}.html`);
   const source = (name, ...imports) => write(name, imports.map((i) => `import {\n  X,\n} from "${i}";`).join('\n'));
   source('app/layout.tsx', '@/components/Header');
   source('app/page.tsx', '@/components/Card');
@@ -88,6 +88,22 @@ test('shared code shows the main pages', () => {
 test('changing the screenshot tool shows the main pages, so it gets tried out', () => {
   assert.deepEqual(pages('scripts/ci/screenshots.js').urls, SITE);
   assert.deepEqual(pages('.github/workflows/screenshots.yml').urls, SITE);
+});
+
+test('the 404 and Mastodon pages are shown when they change', () => {
+  assert.deepEqual(pages('app/not-found.tsx').urls, ['/404']);
+  assert.deepEqual(pages('public/mastodon.json').urls, ['/micro']);
+});
+
+test('images are numbered, and the manifest says which page each one shows', () => {
+  const folder = path.join(root, 'images');
+  const shots = [{ url: '/', top: 'top', image: 'full', notes: [] }, { url: '/x', notes: ['No screenshot: slow'] }];
+  saveImages(folder, shots, ['later is a draft']);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['01-full.jpg', '01.jpg', 'manifest.json']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')), {
+    pages: [{ url: '/', file: '01', notes: [] }, { url: '/x', file: null, notes: ['No screenshot: slow'] }],
+    notes: ['later is a draft'],
+  });
 });
 
 test('changes that affect no page show nothing', () => {

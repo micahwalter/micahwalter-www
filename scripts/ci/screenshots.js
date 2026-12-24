@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Takes phone-size screenshots of the pages a change affects, and puts them in
- * one HTML file that opens on a phone.
+ * Takes phone-size screenshots of the pages a change affects. Puts them in one
+ * HTML file that opens on a phone, and in a folder of images for the comment.
  *
- *   git diff --name-only main | node scripts/ci/screenshots.js --dir out --output screenshots.html
+ *   git diff --name-only main | node scripts/ci/screenshots.js --dir out --output screenshots.html --images images
  *
  * Needs a production build in --dir and playwright-core. Uses the installed
  * Chrome, or the browser at SCREENSHOT_BROWSER.
@@ -19,7 +19,6 @@ const PHONE = { width: 390, height: 844 };
 const MAX_HEIGHT = 3000; // Long posts are cut off here
 const MAX_PAGES = 12;
 const PORT = 3000; // The photo API only answers www.micahwalter.com and localhost:3000
-
 const MAIN_PAGES_ABOVE = 6; // Code used on more pages than this shows the main pages instead
 
 // Affects every page, or is this tool itself
@@ -120,6 +119,10 @@ function pagesFor(files, { dir, root = '.' }) {
       }
     } else if (/^(content\/sketches|public\/sketch-files)\//.test(file)) {
       urls.add(`/sketches/${parts[2]}`);
+    } else if (file === 'app/not-found.tsx') {
+      urls.add('/404');
+    } else if (file === 'public/mastodon.json') {
+      urls.add('/micro');
     } else if (SHARED.test(file)) {
       for (const url of main) urls.add(url);
     } else if (/^(app|components|lib)\/.*\.tsx?$/.test(file)) {
@@ -188,13 +191,14 @@ async function shoot(context, url) {
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const top = await page.screenshot({ type: 'jpeg', quality: 70 }); // Just the first screen
     const image = await page.screenshot({
       type: 'jpeg',
       quality: 70,
       fullPage: true,
       clip: { x: 0, y: 0, width: PHONE.width, height: Math.min(height, MAX_HEIGHT) },
     });
-    return { url, image, notes: [wide && 'Wider than the screen', height > MAX_HEIGHT && 'Cut off'].filter(Boolean) };
+    return { url, top, image, notes: [wide && 'Wider than the screen', height > MAX_HEIGHT && 'Cut off'].filter(Boolean) };
   } catch (err) {
     return { url, notes: [`No screenshot: ${err.message.split('\n')[0]}`] };
   } finally {
@@ -227,9 +231,23 @@ ${sections.join('\n')}
 `;
 }
 
+// Numbered images, and a manifest.json that says which page each one shows
+function saveImages(folder, shots, notes) {
+  fs.mkdirSync(folder, { recursive: true });
+  const pages = shots.map(({ url, top, image, notes: own }, i) => {
+    const file = image ? String(i + 1).padStart(2, '0') : null;
+    if (file) {
+      fs.writeFileSync(path.join(folder, `${file}.jpg`), top);
+      fs.writeFileSync(path.join(folder, `${file}-full.jpg`), image);
+    }
+    return { url, file, notes: own };
+  });
+  fs.writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({ pages, notes }));
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { dir: { type: 'string' }, output: { type: 'string' } } });
-  if (!values.dir || !values.output) throw new Error('Usage: screenshots.js --dir out --output file.html');
+  const { values } = parseArgs({ options: { dir: { type: 'string' }, output: { type: 'string' }, images: { type: 'string' } } });
+  if (!values.dir || !values.output) throw new Error('Usage: screenshots.js --dir out --output file.html [--images folder]');
 
   const files = fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
   const { urls, notes } = pagesFor(files, { dir: values.dir });
@@ -257,6 +275,7 @@ async function main() {
     for (const { url, notes: own } of shots) console.log(JSON.stringify([url, ...own]));
     if (!shots.some((s) => s.image)) throw new Error('Every screenshot failed.');
     fs.writeFileSync(values.output, report(shots, notes));
+    if (values.images) saveImages(values.images, shots, notes);
   } finally {
     await browser.close();
     server.close();
@@ -270,4 +289,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { builtPage, pagesFor, report };
+module.exports = { builtPage, pagesFor, report, saveImages };

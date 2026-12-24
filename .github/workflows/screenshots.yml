@@ -1,14 +1,18 @@
 name: Screenshots
 
-# Takes phone-size screenshots of the pages a pull request changes, and links to
+# Takes phone-size screenshots of the pages a pull request changes, and shows
 # them in a comment. This is only a help for reviewing: it doesn't block merging.
 #
 # The first job runs the pull request's code, so it gets no secrets and can't
-# write anything. Only the second job can comment, and it runs no code from the
-# pull request.
+# write anything. Only the second job can write, and it runs none of that code.
+#
+# GitHub can't put images in a comment from a workflow, so they're kept on the
+# pr-screenshots branch, one folder per open pull request. That branch only ever
+# has one commit, so old images don't pile up in its history.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'app/**'
       - 'components/**'
@@ -32,6 +36,7 @@ concurrency:
 jobs:
   take:
     name: Take screenshots
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -58,7 +63,7 @@ jobs:
         shell: bash # Also fails if git diff does
         run: >
           git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD |
-          node scripts/ci/screenshots.js --dir out --output screenshots.html
+          node scripts/ci/screenshots.js --dir out --output screenshots.html --images images
       - name: Upload screenshots
         id: upload
         if: hashFiles('screenshots.html') != ''
@@ -67,38 +72,121 @@ jobs:
           path: screenshots.html
           archive: false # One file, so it opens in the browser instead of downloading a zip
           retention-days: 14
+      - name: Upload the images for the comment
+        if: hashFiles('images/manifest.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: comment-images
+          path: images
+          retention-days: 1
 
   comment:
-    name: Link to screenshots
+    name: Show screenshots
     needs: take
-    # Forks get a read-only token, so there is no comment. The file is still on the run page.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Also runs when the pull request closes, to delete its images. Forks get a
+    # read-only token, so there is no comment. The file is still on the run page.
+    if: >-
+      !cancelled() && github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.take.result == 'success' || github.event.action == 'closed')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: write # Only for the pr-screenshots branch
       pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT: ${{ needs.take.outputs.artifact }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: pr-screenshots
     steps:
+      - uses: actions/download-artifact@v8
+        if: needs.take.outputs.artifact != ''
+        with:
+          name: comment-images
+          path: images
+      - name: Check the images
+        if: needs.take.outputs.artifact != ''
+        shell: bash
+        run: |
+          # They were made by the pull request's code, so only accept what's expected.
+          shopt -s nullglob dotglob
+          for file in images/*; do
+            [[ "$file" =~ ^images/(manifest\.json|[0-9]{2}(-full)?\.jpg)$ && -f "$file" && ! -L "$file" ]] || { echo "Unexpected file"; exit 1; }
+            [[ "$file" == *.json || "$(file -b --mime-type "$file")" == image/jpeg ]] || { echo "Not a JPEG"; exit 1; }
+          done
+          [ "$(du -sm images | cut -f1)" -le 30 ] || { echo "Too big"; exit 1; }
+      - name: Update the images branch
+        shell: bash
+        run: |
+          gh auth setup-git
+          git init -q store
+          cd store
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for attempt in 1 2 3 4 5; do
+            old=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+            if [ -n "$old" ]; then
+              git fetch -q --depth 1 origin "$old"
+              git read-tree -u --reset "$old"
+            fi
+            # Drop this pull request's old images, and any left behind by closed ones.
+            for folder in $(git ls-files | cut -d/ -f1 | sort -u); do
+              state=open
+              if [[ "$folder" != "$PR" && "$folder" =~ ^[0-9]+$ ]]; then
+                state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$folder" --jq .state || echo unknown)
+              fi
+              if [[ "$folder" = "$PR" || "$state" = closed ]]; then rm -rf "./$folder"; fi
+            done
+            if [ -n "$ARTIFACT" ]; then
+              mkdir -p "$PR/$SHA"
+              cp ../images/*.jpg "$PR/$SHA/"
+            fi
+            git add -A
+            tree=$(git write-tree)
+            if [ "$tree" = "$(git rev-parse -q --verify "$old^{tree}" || git hash-object -t tree /dev/null)" ]; then exit 0; fi
+            commit=$(git commit-tree "$tree" -m 'Screenshots for open pull requests')
+            # Fails if another pull request got there first. Then start again from its version.
+            if git push -q --force-with-lease="refs/heads/$BRANCH:$old" origin "$commit:refs/heads/$BRANCH"; then exit 0; fi
+            sleep $((RANDOM % 5 + 1))
+          done
+          echo "Could not update $BRANCH"
+          exit 1
       - name: Add or update the comment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.take.outputs.artifact }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
         run: |
           [[ "$ARTIFACT" =~ ^[0-9]*$ ]] || exit 1
           marker='<!-- screenshots -->'
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT"
-          body="$marker
-          📱 **[Phone screenshots]($url)** of the pages this changes, at ${SHA:0:7}. Sign in to GitHub to open them. They're kept for 14 days."
-          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
-          if [ -z "$ARTIFACT" ]; then
-            [ -n "$id" ] || exit 0
-            body="$marker
-          📱 No pages to show at ${SHA:0:7}."
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | {id, body}" > found.json
+          id=$(jq -rs '.[0].id // empty' found.json)
+          if [ -n "$ARTIFACT" ]; then
+            all="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT"
+            images="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/raw/$BRANCH/$PR/$SHA"
+            echo "$marker" > body.md
+            echo "📱 **Phone screenshots** at ${SHA:0:7}. Tap one to see the whole page, or [see them all on one page]($all) (kept for 14 days)." >> body.md
+            jq -r --arg images "$images" '
+              def clean: tostring | gsub("[^A-Za-z0-9 ,.:/_-]"; "") | .[:150];
+              def cell: "<td valign=\"top\"><b>\(.url | clean)</b><br>"
+                + (if (.file // "" | test("^[0-9]{2}$"))
+                   then "<a href=\"\($images)/\(.file)-full.jpg\"><img width=\"170\" alt=\"\(.url | clean)\" src=\"\($images)/\(.file).jpg\"></a>"
+                   else "" end)
+                + (.notes | map("<br>" + clean) | join("")) + "</td>";
+              "", "<table>",
+              (.pages[:12] | range(0; length; 2) as $i | "<tr>" + (.[$i:$i + 2] | map(cell) | join("")) + "</tr>"),
+              "</table>", (.notes[:20][] | "", clean)
+            ' images/manifest.json >> body.md
+          elif [ -z "$id" ]; then
+            exit 0
+          elif [ "${{ github.event.action }}" = closed ]; then
+            # Keep the link, but not the images that were just deleted.
+            jq -rs '.[0].body | split("\n<table>")[0] | sub(" Tap one to see the whole page, or \\[see"; " The images were removed when this closed. [See")' found.json > body.md
+          else
+            printf '%s\n' "$marker" "📱 No pages to show at ${SHA:0:7}." > body.md
           fi
           if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md --silent
           else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --silent
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@body.md --silent
           fi
