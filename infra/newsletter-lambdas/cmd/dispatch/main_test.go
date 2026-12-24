@@ -143,6 +143,10 @@ func (f *fakeAWS) put(w http.ResponseWriter, in map[string]any) {
 	if in["TableName"] != "sends" {
 		f.t.Errorf("unexpected write to %v", in["TableName"])
 	}
+	item, _ := in["Item"].(map[string]any)
+	if want := map[string]any{"N": "7"}; !reflect.DeepEqual(item["emailId"], want) {
+		f.t.Errorf("record saved with emailId %v, want %v", item["emailId"], want)
+	}
 	email, status := attr(in, "Item", "email"), attr(in, "Item", "status")
 	if f.failWrite != nil && f.failWrite(status) {
 		writeJSON(w, 400, map[string]any{"__type": "ValidationException"})
@@ -155,7 +159,7 @@ func (f *fakeAWS) put(w http.ResponseWriter, in map[string]any) {
 		if exists && current != attr(in, "ExpressionAttributeValues", ":failed") {
 			out := map[string]any{"__type": "ConditionalCheckFailedException"}
 			if in["ReturnValuesOnConditionCheckFailure"] == "ALL_OLD" {
-				out["Item"] = map[string]any{"email": s(email), "status": s(current), "claimId": s(f.claims[email])}
+				out["Item"] = map[string]any{"emailId": item["emailId"], "email": s(email), "status": s(current), "claimId": s(f.claims[email])}
 			}
 			writeJSON(w, 400, out)
 			return
