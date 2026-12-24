@@ -849,14 +849,14 @@ blog email:send march-2026 --profile www
 5. `dispatch-fn` Lambda:
    - Creates/updates an SES template (`newsletter-campaign-<id>`) with the rendered HTML, appending a footer with `{{unsubscribe_link}}` and `{{view_in_browser_url}}` placeholders
    - Queries all `ACTIVE` subscribers from `newsletter_subscribers` (paginated)
-   - Checks `newsletter_sends` — skips any subscriber already marked `SENT` (idempotent)
    - Generates a signed 90-day unsubscribe token per subscriber
+   - Claims each subscriber with a `SENDING` record in `newsletter_sends` — skips anyone already claimed or `SENT`
    - Sends via `SES:SendBulkTemplatedEmail` in batches of 50, substituting per-recipient template variables
    - Writes `SENT`/`FAILED` records to `newsletter_sends`
 
 **Test sends** (`--test <email>`) deliver to a single address via the full pipeline without querying subscribers or writing any `newsletter_sends` records. Safe to run as many times as needed before the real send.
 
-**Re-sending is safe.** If a send is interrupted and retried, only subscribers without a `SENT` record receive the email.
+**Re-sending is safe.** If a send is interrupted and retried, only subscribers with no record or a `FAILED` record receive the email. A `SENDING` record means the outcome is unknown, so it is never resent automatically. If one stays behind, check whether the email arrived; to resend, set the record to `FAILED` and run the send again.
 
 **Email archive.** Every sent email gets a permanent public URL at `/emails/<slug>` and is listed at `/emails` (linked from the site footer).
 

@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
       - name: Install Lambda dependencies
         working-directory: infra/photo-upload-lambdas
         run: npm install --omit=dev --no-package-lock --no-audit --no-fund

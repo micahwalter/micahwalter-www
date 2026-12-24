@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { randomUUID } = require('crypto');
+const { parseArgs } = require('util');
 const matter = require('gray-matter');
 
 const POSTS_DIR = path.join(process.cwd(), 'content/posts');
@@ -29,22 +30,39 @@ const SITE_URL = 'https://www.micahwalter.com';
 // CLI arg parsing
 // ---------------------------------------------------------------------------
 
-const args = process.argv.slice(2);
-const slug = args.find(a => !a.startsWith('--'));
-const isDryRun = args.includes('--dry-run');
-const profileIndex = args.indexOf('--profile');
-const awsProfile = profileIndex !== -1 ? args[profileIndex + 1] : undefined;
-const testIndex = args.indexOf('--test');
-const testEmail = testIndex !== -1 ? args[testIndex + 1] : undefined;
-
-if (!slug) {
+function fail(message) {
+  console.error(`Error: ${message}`);
   console.error('Usage: blog email:send <slug> [--test <email>] [--dry-run] [--profile <name>]');
   process.exit(1);
 }
 
-if (testEmail !== undefined && !testEmail) {
-  console.error('Error: --test requires an email address');
-  process.exit(1);
+// Strict on purpose: an ignored typo such as "--tset" or a bare "--test" would
+// otherwise turn a test send into a send to every subscriber.
+function parseCommandLine() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        test: { type: 'string' },
+        'dry-run': { type: 'boolean', default: false },
+        profile: { type: 'string' },
+      },
+    });
+  } catch (err) {
+    return fail(err.message);
+  }
+}
+
+const { values, positionals } = parseCommandLine();
+if (positionals.length !== 1) {
+  fail(`expected one slug, got ${positionals.length}`);
+}
+const slug = positionals[0];
+const isDryRun = values['dry-run'];
+const awsProfile = values.profile;
+const testEmail = values.test;
+if (testEmail !== undefined && !/^[^\s@]+@[^\s@]+$/.test(testEmail)) {
+  fail('--test requires an email address');
 }
 
 // ---------------------------------------------------------------------------

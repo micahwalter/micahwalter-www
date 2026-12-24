@@ -3,7 +3,54 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-24: Step 2, newsletter sending
+
+**Built**
+
+- 15 Go tests for the Lambda that sends the newsletter, and 15 Node tests for `blog email:send`. They use
+  the real AWS clients against fake servers, so they can't send anything.
+- They cover three promises: nobody gets an issue twice, unsubscribed readers get nothing, and a test send
+  reaches only the test address.
+
+**Found and fixed along the way** (each shown by a failing test first)
+
+- **A mistyped test send went to every subscriber.** `--test` with no address, `--test=me@example.com` and
+  `--tset me@example.com` were all treated as full sends. The command now refuses anything it doesn't
+  understand. The `blog` launcher also no longer passes arguments through a shell, which could drop `--test`.
+- **The same issue could be sent twice**: if two sends overlapped, if saving the record failed, or if SES
+  failed after accepting the batch. The Lambda now claims each reader before sending.
+- **Some readers were marked as sent when SES had refused them**, for example when throttled. They're now
+  marked as failed, so running the send again reaches them.
+
+- **Copilot's first review found four real gaps** in the first version of these fixes: two where AWS saves a
+  record but its reply gets lost, one where an unsaved result wasn't reported, and one where an unfamiliar SES
+  status counted as a failure. All four are fixed, with tests.
+
+**Decisions**
+
+- When we can't tell whether an email went out, we don't resend it. That affects up to 50 readers per
+  uncertain batch, and AWS tries a send three times, so usually no more than 150. Readers the send never
+  got to have no record, so running it again reaches them. A person has to check the uncertain ones, which
+  is better than emailing them twice.
+
+**Known limits**
+
+- Don't deploy newsletter code while an issue is going out. The old and new versions could overlap.
+- If a reader's result is uncertain and they unsubscribe before the retry, that result is no longer
+  reported. It needs no action, because they mustn't be emailed again.
+- Someone who unsubscribes in the moments between the subscriber list being read and the email going out
+  can still get that issue.
+- Readers marked as failed aren't retried automatically. Run the send again to reach them.
+
+**Noticed, not changed**
+
+- **None of the CloudWatch alarms notify anyone.** They change colour in the AWS console and nothing more.
+  That includes the alarm for an incomplete newsletter send. Step 4 needs this fixed.
+
 ## 2026-12-24: Step 1, checks
+
+**After merging:** the first deploy took about a minute, and its live-site check passed. That check ran within
+a second of clearing the CDN cache, so it may have seen old copies of some pages. Step 2 should tighten it.
 
 **Built**
 

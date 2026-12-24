@@ -4,6 +4,8 @@ package dynamo
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -13,8 +15,12 @@ import (
 )
 
 const (
-	SendStatusSent   = "SENT"
-	SendStatusFailed = "FAILED"
+	// SendStatusSending marks an email claimed for sending whose outcome is not
+	// known. It is normally replaced by SENT or FAILED moments later. If it stays,
+	// the email may or may not have arrived, so it is never resent automatically.
+	SendStatusSending = "SENDING"
+	SendStatusSent    = "SENT"
+	SendStatusFailed  = "FAILED"
 )
 
 const (
@@ -190,6 +196,7 @@ type SendRecord struct {
 	SentAt        string `dynamodbav:"sentAt,omitempty"`
 	Status        string `dynamodbav:"status"`
 	FailureReason string `dynamodbav:"failureReason,omitempty"`
+	ClaimID       string `dynamodbav:"claimId,omitempty"` // identifies the ClaimSend call that owns the record
 }
 
 // SendsClient wraps DynamoDB operations for the newsletter_sends table.
@@ -206,44 +213,64 @@ func NewSendsClient(cfg aws.Config, tableName string) *SendsClient {
 	}
 }
 
-// GetSend retrieves a send record for (emailId, email). Returns (nil, nil) when not found.
-func (c *SendsClient) GetSend(ctx context.Context, emailID int, email string) (*SendRecord, error) {
-	emailIDAttr, err := attributevalue.Marshal(emailID)
-	if err != nil {
-		return nil, fmt.Errorf("dynamo.GetSend marshal emailId: %w", err)
+// ClaimSend reserves the right to send emailID to email by writing a SENDING
+// record. Only one caller can hold a claim, so concurrent or repeated sends
+// cannot email the same person twice. A FAILED record can be claimed again.
+//
+// It returns the record as it now stands. The claim succeeded if claimed is
+// true; pass that record to FinishSend. Otherwise it is the existing record.
+func (c *SendsClient) ClaimSend(ctx context.Context, emailID int, email string) (rec *SendRecord, claimed bool, err error) {
+	rec = &SendRecord{
+		EmailID: emailID, Email: email, Status: SendStatusSending, ClaimID: rand.Text(),
 	}
-	result, err := c.db.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: aws.String(c.tableName),
-		Key: map[string]ddbtypes.AttributeValue{
-			"emailId": emailIDAttr,
-			"email":   &ddbtypes.AttributeValueMemberS{Value: email},
+	item, err := attributevalue.MarshalMap(rec)
+	if err != nil {
+		return nil, false, fmt.Errorf("dynamo.ClaimSend marshal: %w", err)
+	}
+	_, err = c.db.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName:           aws.String(c.tableName),
+		Item:                item,
+		ConditionExpression: aws.String("attribute_not_exists(email) OR #st = :failed"),
+		ExpressionAttributeNames: map[string]string{
+			"#st": "status",
+		},
+		ExpressionAttributeValues: map[string]ddbtypes.AttributeValue{
+			":failed": &ddbtypes.AttributeValueMemberS{Value: SendStatusFailed},
+		},
+		ReturnValuesOnConditionCheckFailure: ddbtypes.ReturnValuesOnConditionCheckFailureAllOld,
+	})
+	var refused *ddbtypes.ConditionalCheckFailedException
+	if errors.As(err, &refused) {
+		var existing SendRecord
+		if err := attributevalue.UnmarshalMap(refused.Item, &existing); err != nil {
+			return nil, false, fmt.Errorf("dynamo.ClaimSend unmarshal: %w", err)
+		}
+		// The SDK repeats a write when the reply is lost, so this can be our own claim.
+		return &existing, existing.ClaimID == rec.ClaimID, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("dynamo.ClaimSend: %w", err)
+	}
+	return rec, true, nil
+}
+
+// FinishSend saves the outcome of a claimed send. It fails if another claim has
+// replaced this one, so a late write cannot undo a newer result.
+func (c *SendsClient) FinishSend(ctx context.Context, rec *SendRecord) error {
+	item, err := attributevalue.MarshalMap(rec)
+	if err != nil {
+		return fmt.Errorf("dynamo.FinishSend marshal: %w", err)
+	}
+	_, err = c.db.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName:           aws.String(c.tableName),
+		Item:                item,
+		ConditionExpression: aws.String("claimId = :claim"),
+		ExpressionAttributeValues: map[string]ddbtypes.AttributeValue{
+			":claim": &ddbtypes.AttributeValueMemberS{Value: rec.ClaimID},
 		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("dynamo.GetSend: %w", err)
-	}
-	if result.Item == nil {
-		return nil, nil
-	}
-	var rec SendRecord
-	if err := attributevalue.UnmarshalMap(result.Item, &rec); err != nil {
-		return nil, fmt.Errorf("dynamo.GetSend unmarshal: %w", err)
-	}
-	return &rec, nil
-}
-
-// PutSend writes a send record, replacing any existing item with the same (emailId, email).
-func (c *SendsClient) PutSend(ctx context.Context, rec *SendRecord) error {
-	item, err := attributevalue.MarshalMap(rec)
-	if err != nil {
-		return fmt.Errorf("dynamo.PutSend marshal: %w", err)
-	}
-	_, err = c.db.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName: aws.String(c.tableName),
-		Item:      item,
-	})
-	if err != nil {
-		return fmt.Errorf("dynamo.PutSend: %w", err)
+		return fmt.Errorf("dynamo.FinishSend: %w", err)
 	}
 	return nil
 }
