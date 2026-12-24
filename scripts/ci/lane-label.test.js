@@ -183,3 +183,14 @@ test('moving a sketch or gallery where the site stops loading it is red', () => 
   assert.equal(lane('content/galleries/a/index.md', 'content/posts/a/index.md'), 'red');
   assert.equal(lane('content/sketches/a/index.md', 'content/sketches/b/index.md'), 'yellow');
 });
+
+test('unusual ways of writing a draft are red, unless it was clearly a draft already', () => {
+  const lane = (patch) => laneOf(file('content/posts/x/index.md', { patch }));
+  for (const patch of ['-draft: null\n+draft: true', '-draft: 0\n+draft: true', '-draft:\n+draft: true', '-draft: False\n+draft: true',
+    '+"draft": true', "+'draft' : true", '+draft : yes']) {
+    assert.equal(lane(`@@\n${patch}`), 'red', patch);
+  }
+  assert.equal(lane('@@\n-draft: true\n+draft: true  # still'), 'yellow');
+  assert.equal(lane('@@\n+draft: False\n+excerpt: x'), 'yellow');
+  assert.equal(lane('@@\n+drafting: true'), 'yellow');
+});

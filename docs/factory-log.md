@@ -26,6 +26,8 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 - It starts working on the first pull request after it merges.
 - Pull requests from forks aren't labelled, because their token can't write.
+- A pull request with merge conflicts keeps its old label until the conflict is fixed, because GitHub doesn't
+  run the workflow. It can't be merged until then either.
 - A pull request that edits `lane-label.yml` itself could change its own label. Only people with push
   access can do that, and they could edit the label by hand anyway.
 - A place name shown with a photo isn't treated as sensitive. Only coordinates and the main photo

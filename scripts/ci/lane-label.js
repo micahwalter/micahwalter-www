@@ -59,9 +59,10 @@ function classifyFile(file) {
   }
   if (pageType(file.filename) && file.status !== 'added') {
     if (!file.patch && file.changes > 0) return { lane: 'red', reason: 'change too large to check' };
-    // Any value but false hides the page. If it was a draft already, the old line is removed too.
-    const isDraft = (sign) => new RegExp(`^\\${sign}draft:\\s*(?!false\\b|\\s|$)`, 'm').test(file.patch || '');
-    if (isDraft('+') && !isDraft('-')) return { lane: 'red', reason: 'unpublishes a page' };
+    // Only a plain "draft: false" is sure to stay published, and only a plain "draft: true" was sure to be hidden.
+    const mayHide = /^\+[ \t]*["']?draft["']?[ \t]*:(?![ \t]*false[ \t]*$)/im.test(file.patch || '');
+    const wasHidden = /^-draft:[ \t]*true[ \t]*$/m.test(file.patch || '');
+    if (mayHide && !wasHidden) return { lane: 'red', reason: 'unpublishes a page' };
   }
   if (paths.every((p) => GREEN_PATHS.some((g) => g.test(p)))) {
     return { lane: 'green', reason: 'internal docs' };
