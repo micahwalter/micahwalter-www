@@ -59,10 +59,9 @@ function classifyFile(file) {
   }
   if (pageType(file.filename) && file.status !== 'added') {
     if (!file.patch && file.changes > 0) return { lane: 'red', reason: 'change too large to check' };
-    // Only a plain "draft: false" is sure to stay published, and only a plain "draft: true" was sure to be hidden.
+    // Only a plain "draft: false" is sure to stay published.
     const mayHide = /^\+[ \t]*["']?draft["']?[ \t]*:(?![ \t]*false[ \t]*$)/im.test(file.patch || '');
-    const wasHidden = /^-draft:[ \t]*true[ \t]*$/m.test(file.patch || '');
-    if (mayHide && !wasHidden) return { lane: 'red', reason: 'unpublishes a page' };
+    if (mayHide) return { lane: 'red', reason: 'unpublishes a page' };
   }
   if (paths.every((p) => GREEN_PATHS.some((g) => g.test(p)))) {
     return { lane: 'green', reason: 'internal docs' };
