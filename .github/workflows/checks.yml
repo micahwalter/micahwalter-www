@@ -1,0 +1,96 @@
+name: Checks
+
+# Runs on every pull request. No secrets and no AWS access, so it is safe to run
+# on unreviewed code. Make "Checks passed" the required check for main; it covers
+# every job here, so jobs can be added without touching the ruleset.
+
+on:
+  pull_request:
+  # allocate-post-ids.yml starts this after it commits, because commits made with
+  # GITHUB_TOKEN do not trigger pull_request workflows.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: Build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  node-tests:
+    name: Node tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Lambda dependencies
+        working-directory: infra/photo-upload-lambdas
+        run: npm install --omit=dev --no-package-lock --no-audit --no-fund
+      - run: npm test
+
+  go:
+    name: Go (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [newsletter-lambdas, ticket-lambdas]
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: infra/${{ matrix.module }}/go.mod
+          cache-dependency-path: infra/${{ matrix.module }}/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  config:
+    name: Workflows and templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Lint workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=
+      - name: Lint CloudFormation (errors only)
+        run: pipx run cfn-lint==1.64.0 --non-zero-exit-code error infra/*.yml
+
+  passed:
+    name: Checks passed
+    if: always()
+    needs: [site, node-tests, go, config]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done

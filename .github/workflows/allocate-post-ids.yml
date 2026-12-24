@@ -17,6 +17,7 @@ on:
         default: 'content/posts/2026-07-20-photos-without-the-deploy/index.md'
 
 permissions:
+  actions: write  # Start checks.yml on the commit made below
   id-token: write
   contents: write
   pull-requests: write
@@ -105,6 +106,9 @@ jobs:
           node scripts/ci/allocate-missing-post-ids.js --backfill ${{ inputs.files }}
 
       - name: Commit and push id updates
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- content/posts; then
             echo "No frontmatter changes to commit."
@@ -114,8 +118,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add content/posts
           git commit -m "chore: allocate post id(s) via tickets/allocate"
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git push origin "HEAD:${{ github.head_ref }}"
-          else
-            git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "HEAD:$BRANCH"
+          # Commits made with GITHUB_TOKEN don't trigger pull_request workflows,
+          # so start the checks here or the PR would wait on them forever.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            gh workflow run checks.yml --ref "$BRANCH" ||
+              echo "::warning::Could not start checks. Run the Checks workflow on this branch by hand."
           fi
