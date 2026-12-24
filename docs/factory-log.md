@@ -7,7 +7,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Built**
 
-- 15 Go tests for the Lambda that sends the newsletter, and 12 Node tests for `blog email:send`. They use
+- 15 Go tests for the Lambda that sends the newsletter, and 15 Node tests for `blog email:send`. They use
   the real AWS clients against fake servers, so they can't send anything.
 - They cover three promises: nobody gets an issue twice, unsubscribed readers get nothing, and a test send
   reaches only the test address.
@@ -16,7 +16,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 - **A mistyped test send went to every subscriber.** `--test` with no address, `--test=me@example.com` and
   `--tset me@example.com` were all treated as full sends. The command now refuses anything it doesn't
-  understand.
+  understand. The `blog` launcher also no longer passes arguments through a shell, which could drop `--test`.
 - **The same issue could be sent twice**: if two sends overlapped, if saving the record failed, or if SES
   failed after accepting the batch. The Lambda now claims each reader before sending.
 - **Some readers were marked as sent when SES had refused them**, for example when throttled. They're now
@@ -28,11 +28,16 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Decisions**
 
-- When we can't tell whether an email went out, we don't resend it. Up to 50 readers could miss an issue
-  until someone checks, which is better than emailing them twice.
+- When we can't tell whether an email went out, we don't resend it. That affects up to 50 readers per
+  uncertain batch, and AWS tries a send three times, so usually no more than 150. Readers the send never
+  got to have no record, so running it again reaches them. A person has to check the uncertain ones, which
+  is better than emailing them twice.
 
 **Known limits**
 
+- Don't deploy newsletter code while an issue is going out. The old and new versions could overlap.
+- If a reader's result is uncertain and they unsubscribe before the retry, that result is no longer
+  reported. It needs no action, because they mustn't be emailed again.
 - Someone who unsubscribes in the moments between the subscriber list being read and the email going out
   can still get that issue.
 - Readers marked as failed aren't retried automatically. Run the send again to reach them.

@@ -29,9 +29,12 @@ before(() => {
 
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function run(...args) {
+const run = (...args) => exec(path.join(__dirname, 'email-send.js'), args);
+const runBlog = (...args) => exec(path.join(__dirname, '../cli/index.js'), ['email:send', ...args]);
+
+function exec(script, args) {
   fs.rmSync(log, { force: true });
-  const { status } = spawnSync(process.execPath, [path.join(__dirname, 'email-send.js'), ...args], {
+  const { status } = spawnSync(process.execPath, [script, ...args], {
     cwd: dir,
     env: { ...process.env, PATH: `${path.join(dir, 'bin')}${path.delimiter}${process.env.PATH}` },
   });
@@ -66,6 +69,19 @@ for (const args of [
 ]) {
   test(`sends nothing for: ${args.join(' ')}`, () => {
     const { status, event } = run(...args);
+    assert.notEqual(status, 0);
+    assert.equal(event, null);
+  });
+}
+
+test('the blog command passes a test address through', () => {
+  assert.equal(runBlog('issue', '--test', 'me@example.com').event?.testEmail, 'me@example.com');
+});
+
+// A shell would end the command at the ";" and drop --test.
+for (const args of [['issue;', '--test', 'me@example.com'], ['issue', '--test', '']]) {
+  test(`the blog command sends nothing for: ${args.join(' ')}`, () => {
+    const { status, event } = runBlog(...args);
     assert.notEqual(status, 0);
     assert.equal(event, null);
   });

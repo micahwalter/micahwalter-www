@@ -15,7 +15,7 @@
  *   help               - Show help information
  */
 
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
 const path = require('path');
 
 const commands = {
@@ -200,16 +200,9 @@ function runCommand(commandName, args) {
 
   const scriptPath = path.join(__dirname, '..', cmd.script);
 
-  // Properly quote arguments that contain spaces
-  const quotedArgs = args.map(arg => {
-    if (arg.includes(' ') || arg.includes('"')) {
-      return `"${arg.replace(/"/g, '\\"')}"`;
-    }
-    return arg;
-  }).join(' ');
-
+  // Run without a shell, so arguments always arrive exactly as typed.
   try {
-    execSync(`node "${scriptPath}" ${quotedArgs}`, { stdio: 'inherit' });
+    execFileSync(process.execPath, [scriptPath, ...args], { stdio: 'inherit' });
   } catch (error) {
     process.exit(error.status || 1);
   }
