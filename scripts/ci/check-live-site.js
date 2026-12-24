@@ -69,10 +69,9 @@ function assetsIn(html) {
   return [...new Set(html.match(/\/_next\/static\/[^"'\\\s)?]+\.(?:js|css|woff2)/g) || [])];
 }
 
-async function checkAsset(baseUrl, path, { attempts = 3, intervalMs }) {
-  let problem;
-  for (let i = 0; i < attempts; i++) {
-    if (i > 0) await sleep(intervalMs);
+async function checkAsset(baseUrl, path, { deadline, intervalMs }) {
+  for (;;) {
+    let problem;
     try {
       const { status } = await get(baseUrl + path);
       if (status === 200) return null;
@@ -80,8 +79,9 @@ async function checkAsset(baseUrl, path, { attempts = 3, intervalMs }) {
     } catch (err) {
       problem = err.message;
     }
+    if (Date.now() + intervalMs > deadline) return `${path}: ${problem}`;
+    await sleep(intervalMs);
   }
-  return `${path}: ${problem}`;
 }
 
 async function checkLiveSite({ url, commit, dir, timeoutMs = 300000, intervalMs = 10000 }) {
@@ -93,7 +93,7 @@ async function checkLiveSite({ url, commit, dir, timeoutMs = 300000, intervalMs 
   for (const [path, built] of pages) {
     if (!built.trim()) throw new Error(`${path} is empty in the build`);
   }
-  const assets = assetsIn(builtFile(dir, '/') + builtFile(dir, latestPath));
+  const assets = assetsIn(pages.filter(([path]) => !/\.[a-z]+$/.test(path)).map(([, built]) => built).join('\n'));
   if (!assets.length) throw new Error('The build has no scripts or styles');
 
   await waitForCommit(baseUrl, commit, { timeoutMs, intervalMs });
@@ -101,7 +101,7 @@ async function checkLiveSite({ url, commit, dir, timeoutMs = 300000, intervalMs 
   const failures = (
     await Promise.all([
       ...pages.map(([path, built]) => checkPage(baseUrl, path, built, { deadline, intervalMs })),
-      ...assets.map((path) => checkAsset(baseUrl, path, { intervalMs })),
+      ...assets.map((path) => checkAsset(baseUrl, path, { deadline, intervalMs })),
     ])
   ).filter(Boolean);
   if (failures.length > 0) {

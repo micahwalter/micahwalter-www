@@ -72,7 +72,7 @@ jobs:
     name: Link to screenshots
     needs: take
     # Forks get a read-only token, so there is no comment. The file is still on the run page.
-    if: needs.take.outputs.artifact != '' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -85,13 +85,18 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          [[ "$ARTIFACT" =~ ^[0-9]+$ ]] || exit 1
+          [[ "$ARTIFACT" =~ ^[0-9]*$ ]] || exit 1
           marker='<!-- screenshots -->'
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT"
           body="$marker
           📱 **[Phone screenshots]($url)** of the pages this changes, at ${SHA:0:7}. Sign in to GitHub to open them. They're kept for 14 days."
           id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -z "$ARTIFACT" ]; then
+            [ -n "$id" ] || exit 0
+            body="$marker
+          📱 No pages to show at ${SHA:0:7}."
+          fi
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
           else

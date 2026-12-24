@@ -16,14 +16,16 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 - The job that builds and photographs a pull request can't write anything or see secrets. A separate job,
   which runs none of that code, posts the comment.
-- Screenshots don't block merging. A shared component shows the main pages, not every page.
+- Screenshots don't block merging. A changed component shows the pages that use it. If that's
+  more than six, or it's in the site layout, the main pages are shown instead.
 
 **Known limits**
 
 - Drafts have no page in a production build, so they get no screenshot.
 - Images added to a post but not yet uploaded to S3 look broken.
 - Opening the screenshots needs a GitHub sign-in.
-- Not yet run on real GitHub Actions or against the live site.
+- Single photo, exposure and gallery pages show the first one in their list, and need the photo API to be up.
+- The new live-site check has not run against the live site yet.
 
 ## 2026-12-24: Step 2, lane labels
 

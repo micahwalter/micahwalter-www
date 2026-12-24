@@ -20,18 +20,59 @@ const MAX_HEIGHT = 3000; // Long posts are cut off here
 const MAX_PAGES = 12;
 const PORT = 3000; // The photo API only answers www.micahwalter.com and localhost:3000
 
-// Code behind every page, or this tool itself
-const SHARED = /^(components|lib)\/|^scripts\/ci\/screenshots\.js$|^\.github\/workflows\/screenshots\.yml$|^app\/[^/]+$|^(tailwind|next|postcss)\.config\.|^package(-lock)?\.json$/;
+const MAIN_PAGES_ABOVE = 6; // Code used on more pages than this shows the main pages instead
 
-// The built page for a URL, or null. Placeholder pages only work on the live site.
+// Affects every page, or is this tool itself
+const SHARED = /^scripts\/ci\/screenshots\.js$|^\.github\/workflows\/screenshots\.yml$|^app\/[^/]+$|^(tailwind|next|postcss)\.config\.|^package(-lock)?\.json$/;
+
+// Pages that load their content from the photo API. The site serves one built
+// file for all of them, as the CloudFront function in infra/infra.yml does.
+const API_PAGES = { photos: '0', exposures: '0', galleries: '_placeholder' };
+const isApiExample = (url) => Object.entries(API_PAGES).some(([name, file]) => url === `/${name}/${file}`);
+
+// The built page for a URL, or null
 function builtPage(dir, url) {
-  if (/\/(0|_placeholder)$/.test(url)) return null;
+  const [, name, rest] = url.match(/^\/([^/]+)\/([^/]+)$/) || [];
+  if (rest && API_PAGES[name]) url = `/${name}/${API_PAGES[name]}`;
+  else if (rest === '_placeholder') return null;
   const file = path.join(dir, url === '/' ? 'index.html' : `${url}.html`);
   return fs.existsSync(file) ? file : null;
 }
 
+function sourceFiles(root) {
+  return ['app', 'components', 'lib'].flatMap((folder) =>
+    fs.existsSync(path.join(root, folder))
+      ? fs.readdirSync(path.join(root, folder), { recursive: true })
+          .filter((name) => /\.tsx?$/.test(name))
+          .map((name) => `${folder}/${name}`)
+      : []
+  );
+}
+
+// Every page.tsx and layout.tsx that uses a file, directly or through other files
+function routesUsing(file, root) {
+  const sources = sourceFiles(root);
+  const known = new Set(sources);
+  const usedBy = new Map();
+  for (const source of sources) {
+    const text = fs.readFileSync(path.join(root, source), 'utf8');
+    for (const [, name] of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      if (!/^(@\/|\.)/.test(name)) continue;
+      const base = name.startsWith('@/') ? name.slice(2) : path.posix.join(path.posix.dirname(source), name);
+      const target = [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`].find((f) => known.has(f));
+      if (target) usedBy.set(target, [...(usedBy.get(target) || []), source]);
+    }
+  }
+  const found = new Set([file]);
+  for (const f of found) for (const user of usedBy.get(f) || []) found.add(user);
+  return [...found].filter((f) => /^app\/(.*\/)?(page|layout)\.tsx$/.test(f));
+}
+
 // Fills in [slug]-style folders with the last page that was built there.
 function exampleUrl(dir, segments) {
+  if (segments.length === 2 && segments[1].startsWith('[') && API_PAGES[segments[0]]) {
+    return `/${segments[0]}/${API_PAGES[segments[0]]}`;
+  }
   let url = '';
   for (const [i, segment] of segments.entries()) {
     if (!segment.startsWith('[')) {
@@ -56,6 +97,7 @@ function exampleUrl(dir, segments) {
 function pagesFor(files, { dir, root = '.' }) {
   const posts = JSON.parse(fs.readFileSync(path.join(dir, 'posts.json'), 'utf8'));
   const newest = `/posts/${posts.find((post) => !post.type || post.type === 'blog').slug}`;
+  const main = ['/', newest, '/posts', '/photos', '/newsletter'];
   const urls = new Set();
   const notes = new Set();
 
@@ -79,10 +121,16 @@ function pagesFor(files, { dir, root = '.' }) {
     } else if (/^(content\/sketches|public\/sketch-files)\//.test(file)) {
       urls.add(`/sketches/${parts[2]}`);
     } else if (SHARED.test(file)) {
-      for (const url of ['/', newest, '/posts', '/photos', '/newsletter']) urls.add(url);
-    } else if (parts[0] === 'app') {
-      const segments = parts.slice(1, -1);
-      urls.add(segments[0] === 'posts' && segments.length > 1 ? newest : exampleUrl(dir, segments));
+      for (const url of main) urls.add(url);
+    } else if (/^(app|components|lib)\/.*\.tsx?$/.test(file)) {
+      const routes = routesUsing(file, root);
+      if (!routes.length) notes.add(`${file} is not used on any page.`);
+      const everywhere = routes.includes('app/layout.tsx') || routes.length > MAIN_PAGES_ABOVE;
+      const found = routes.map((route) => {
+        const segments = route.split('/').slice(1, -1);
+        return segments[0] === 'posts' && segments.length > 1 ? newest : exampleUrl(dir, segments);
+      });
+      for (const url of everywhere ? main : found) urls.add(url);
     }
   }
 
@@ -104,9 +152,8 @@ function serve(dir) {
   const base = path.resolve(dir);
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const name = url === '/' ? '/index.html' : path.extname(url) ? url : `${url}.html`;
-    const file = path.join(base, name);
-    if (!file.startsWith(base + path.sep) || !fs.existsSync(file)) {
+    const file = path.extname(url) ? path.join(base, url) : builtPage(base, url);
+    if (!file || !file.startsWith(base + path.sep) || !fs.existsSync(file)) {
       res.statusCode = 404;
       return res.end();
     }
@@ -122,6 +169,13 @@ function serve(dir) {
 async function shoot(context, url) {
   const page = await context.newPage();
   try {
+    if (isApiExample(url)) {
+      // Use the first one its list page links to.
+      const list = path.posix.dirname(url);
+      await page.goto(`http://localhost:${PORT}${list}`, { waitUntil: 'load', timeout: 30000 });
+      const link = page.locator(`main a[href^="${list}/"]`).first();
+      url = await link.getAttribute('href', { timeout: 15000 });
+    }
     await page.goto(`http://localhost:${PORT}${url}`, { waitUntil: 'load', timeout: 30000 });
     // Scroll through so images that load late are there, then let the page settle.
     await page.evaluate(async (max) => {
@@ -216,4 +270,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { pagesFor, report };
+module.exports = { builtPage, pagesFor, report };

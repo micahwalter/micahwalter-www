@@ -10,13 +10,14 @@ const JS = '/_next/static/chunks/app/posts/%5Bslug%5D/page-1.js';
 const BUILD = {
   '/': '<html>home <script src="/_next/static/a.js"></script></html>',
   '/posts': '<html>posts</html>',
-  '/photos': '<html>photos</html>',
+  '/photos': '<html>photos <script src="/_next/static/photos.js"></script></html>',
   '/emails': '<html>emails</html>',
   '/posts/newest': `<html>newest <script src="${JS}"></script></html>`,
   '/feed.xml': '<rss>new</rss>',
   '/sitemap.xml': '<urlset/>',
   '/posts.json': '[{"slug":"newest"}]',
   '/_next/static/a.js': 'a',
+  '/_next/static/photos.js': 'p',
   [JS]: 'b',
 };
 
@@ -47,7 +48,7 @@ async function check(overrides = {}, build = BUILD) {
 }
 
 test('passes when the live site matches the build', async () => {
-  assert.deepEqual(await check(), { pages: 8, assets: 2 });
+  assert.deepEqual(await check(), { pages: 8, assets: 3 });
 });
 
 test('finds a newsletter issue when it is the newest post', async () => {
@@ -56,7 +57,7 @@ test('finds a newsletter issue when it is the newest post', async () => {
 });
 
 test('fails when a page has no scripts or styles', () =>
-  assert.rejects(check({}, { ...BUILD, '/': '<html>home</html>', '/posts/newest': '<html>newest</html>' }), /no scripts or styles/));
+  assert.rejects(check({}, { ...BUILD, '/': '<html>home</html>', '/photos': '<html>photos</html>', '/posts/newest': '<html>newest</html>' }), /no scripts or styles/));
 
 test('waits for the old version to be replaced', async () => {
   let calls = 0;
@@ -75,6 +76,15 @@ test('waits for a cached page to be replaced', async () => {
 
 test('fails when a page stays on an old copy', () =>
   assert.rejects(check({ '/feed.xml': '<rss>old</rss>' }), /\/feed\.xml: does not match the new build/));
+
+test('checks the scripts of every page, not just the first', () =>
+  assert.rejects(check({ '/_next/static/photos.js': undefined }), /photos\.js: HTTP 404/));
+
+test('keeps waiting for an asset as long as for a page', async () => {
+  let calls = 0;
+  await check({ '/_next/static/a.js': () => (++calls < 6 ? undefined : 'a') });
+  assert.equal(calls, 6);
+});
 
 test('names the pages and assets that are missing', () =>
   assert.rejects(check({ '/photos': undefined, '/posts/newest': undefined, [JS]: undefined }), (err) => {

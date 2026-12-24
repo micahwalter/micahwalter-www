@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { pagesFor, report } = require('./screenshots');
+const { builtPage, pagesFor, report } = require('./screenshots');
 
 let root;
 const write = (name, body = '') => {
@@ -18,7 +18,22 @@ before(() => {
   write('out/posts.json', '[{"slug":"march","type":"email"},{"slug":"newest","type":"blog"}]');
   for (const p of ['index', 'posts', 'photos', 'newsletter', 'exposures', '2025', '2026', 'about', 'posts/newest',
     'posts/hello', 'emails/march', 'sketches/wave', 'topics/ai', 'topics/aws', '2026/04', '2026/12',
-    'exposures/0', 'photos/0']) write(`out/${p}.html`);
+    'exposures/0', 'photos/0', 'galleries/_placeholder', 'tags/_placeholder', 'tags']) write(`out/${p}.html`);
+  const source = (name, ...imports) => write(name, imports.map((i) => `import {\n  X,\n} from "${i}";`).join('\n'));
+  source('app/layout.tsx', '@/components/Header');
+  source('app/page.tsx', '@/components/Card');
+  source('app/posts/page.tsx', '@/components/Card');
+  source('app/photos/page.tsx', '@/components/Card');
+  source('app/about/page.tsx', '@/components/Card');
+  source('app/exposures/page.tsx', '@/components/Intro', '@/components/Card');
+  source('app/exposures/[n]/page.tsx', '@/components/Intro', '@/components/Card');
+  source('app/galleries/[slug]/page.tsx', '@/components/Gallery');
+  source('app/topics/[category]/page.tsx', '@/components/Card');
+  source('app/newsletter/page.tsx', './SubscribeForm');
+  source('components/Header.tsx', './Menu');
+  source('components/Gallery.tsx', './Viewer');
+  for (const n of ['Menu', 'Card', 'Intro', 'Viewer', 'Unused']) source(`components/${n}.tsx`);
+  source('app/newsletter/SubscribeForm.tsx');
   write('content/posts/2026-01-01-hello/index.md', '---\ntitle: Hi\n---\n');
   write('content/posts/2026-01-02-march/index.md', '---\ntype: email\n---\n');
   write('content/posts/2026-01-03-later/index.md', '---\ndraft: true\n---\n');
@@ -45,11 +60,27 @@ test('a route shows its page, and a dynamic route shows an example', () => {
   assert.deepEqual(pages('app/posts/[slug]/page.tsx').urls, ['/posts/newest']);
   assert.deepEqual(pages('app/[year]/page.tsx').urls, ['/2026']);
   assert.deepEqual(pages('app/[year]/[month]/page.tsx').urls, ['/2026/12']);
-  assert.deepEqual(pages('app/exposures/[n]/page.tsx').urls, ['/exposures']);
+  assert.deepEqual(pages('app/tags/[tag]/page.tsx').urls, ['/tags']);
+});
+
+test('pages that only work through the API are shown too', () => {
+  assert.deepEqual(pages('app/exposures/[n]/page.tsx').urls, ['/exposures/0']);
+  assert.deepEqual(pages('components/Viewer.tsx').urls, ['/galleries/_placeholder']);
+  const dir = path.join(root, 'out');
+  assert.equal(builtPage(dir, '/photos/1234'), path.join(dir, 'photos/0.html'));
+  assert.equal(builtPage(dir, '/galleries/spain'), path.join(dir, 'galleries/_placeholder.html'));
+  assert.equal(builtPage(dir, '/posts/nope'), null);
+});
+
+test('a component shows the pages that use it', () => {
+  assert.deepEqual(pages('components/Intro.tsx').urls.sort(), ['/exposures', '/exposures/0']);
+  const unused = pages('components/Unused.tsx');
+  assert.deepEqual(unused.urls, []);
+  assert.match(unused.notes[0], /not used/);
 });
 
 test('shared code shows the main pages', () => {
-  for (const f of ['components/Header.tsx', 'lib/content.ts', 'app/globals.css', 'tailwind.config.ts', 'package-lock.json']) {
+  for (const f of ['components/Header.tsx', 'components/Menu.tsx', 'components/Card.tsx', 'app/globals.css', 'tailwind.config.ts', 'package-lock.json']) {
     assert.deepEqual(pages(f).urls, SITE, f);
   }
 });
