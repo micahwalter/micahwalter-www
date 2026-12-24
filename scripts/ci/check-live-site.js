@@ -1,23 +1,20 @@
 #!/usr/bin/env node
 
 /**
- * Confirms that a deploy is live and that key pages respond.
+ * Confirms that a deploy is live and that key pages match the build.
  *
- *   node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit <sha>
+ *   node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit <sha> --dir out
  *
  * Waits for /version.json to report the commit (CloudFront can take a few
- * minutes to clear), then checks each page. Exits non-zero on any failure.
+ * minutes to clear), then compares key pages and the newest post with the files
+ * in --dir, and checks that their scripts, styles and fonts load. Exits non-zero
+ * on any failure.
  */
 
-const PAGES = [
-  ['/', '</html>'],
-  ['/posts', '</html>'],
-  ['/photos', '</html>'],
-  ['/emails', '</html>'],
-  ['/feed.xml', '<rss'],
-  ['/sitemap.xml', '<urlset'],
-  ['/posts.json', '['],
-];
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const PAGES = ['/', '/posts', '/photos', '/emails', '/feed.xml', '/sitemap.xml', '/posts.json'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,14 +41,42 @@ async function waitForCommit(baseUrl, commit, { timeoutMs, intervalMs }) {
   }
 }
 
-async function checkPage(baseUrl, path, expected, { attempts = 3, intervalMs }) {
+// The file in the build that a URL is served from.
+function builtFile(dir, path) {
+  const name = path === '/' ? '/index.html' : /\.[a-z]+$/.test(path) ? path : `${path}.html`;
+  return readFileSync(join(dir, name), 'utf8');
+}
+
+// Retries until the live page is the same as the built one. Old copies of files
+// that are cached for a long time (feed.xml, sitemap.xml) can outlive version.json.
+async function checkPage(baseUrl, path, built, { deadline, intervalMs }) {
+  for (;;) {
+    let problem;
+    try {
+      const { status, body } = await get(baseUrl + path);
+      if (status === 200 && body === built) return null;
+      problem = status === 200 ? 'does not match the new build' : `HTTP ${status}`;
+    } catch (err) {
+      problem = err.message;
+    }
+    if (Date.now() + intervalMs > deadline) return `${path}: ${problem}`;
+    await sleep(intervalMs);
+  }
+}
+
+// Every script, stylesheet and font the page needs to work.
+function assetsIn(html) {
+  return [...new Set(html.match(/\/_next\/static\/[^"'\\\s)?]+\.(?:js|css|woff2)/g) || [])];
+}
+
+async function checkAsset(baseUrl, path, { attempts = 3, intervalMs }) {
   let problem;
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await sleep(intervalMs);
     try {
-      const { status, body } = await get(baseUrl + path);
-      if (status === 200 && body.includes(expected)) return null;
-      problem = status === 200 ? `missing ${expected}` : `HTTP ${status}`;
+      const { status } = await get(baseUrl + path);
+      if (status === 200) return null;
+      problem = `HTTP ${status}`;
     } catch (err) {
       problem = err.message;
     }
@@ -59,16 +84,30 @@ async function checkPage(baseUrl, path, expected, { attempts = 3, intervalMs }) 
   return `${path}: ${problem}`;
 }
 
-async function checkLiveSite({ url, commit, timeoutMs = 300000, intervalMs = 10000 }) {
+async function checkLiveSite({ url, commit, dir, timeoutMs = 300000, intervalMs = 10000 }) {
   const baseUrl = url.replace(/\/$/, '');
+  // Read the build first, so a broken one fails straight away.
+  const latest = JSON.parse(builtFile(dir, '/posts.json')).find((post) => post.type !== 'photo');
+  const latestPath = `/${latest.type === 'email' ? 'emails' : 'posts'}/${latest.slug}`;
+  const pages = [...PAGES, latestPath].map((path) => [path, builtFile(dir, path)]);
+  for (const [path, built] of pages) {
+    if (!built.trim()) throw new Error(`${path} is empty in the build`);
+  }
+  const assets = assetsIn(builtFile(dir, '/') + builtFile(dir, latestPath));
+  if (!assets.length) throw new Error('The build has no scripts or styles');
+
   await waitForCommit(baseUrl, commit, { timeoutMs, intervalMs });
-  const results = await Promise.all(
-    PAGES.map(([path, expected]) => checkPage(baseUrl, path, expected, { intervalMs }))
-  );
-  const failures = results.filter(Boolean);
+  const deadline = Date.now() + timeoutMs;
+  const failures = (
+    await Promise.all([
+      ...pages.map(([path, built]) => checkPage(baseUrl, path, built, { deadline, intervalMs })),
+      ...assets.map((path) => checkAsset(baseUrl, path, { intervalMs })),
+    ])
+  ).filter(Boolean);
   if (failures.length > 0) {
     throw new Error(`Live site check failed:\n  ${failures.join('\n  ')}`);
   }
+  return { pages: pages.length, assets: assets.length };
 }
 
 function arg(name) {
@@ -79,12 +118,13 @@ function arg(name) {
 if (require.main === module) {
   const url = arg('url');
   const commit = arg('commit');
-  if (!url || !commit) {
-    console.error('Usage: check-live-site.js --url <base url> --commit <sha>');
+  const dir = arg('dir');
+  if (!url || !commit || !dir) {
+    console.error('Usage: check-live-site.js --url <base url> --commit <sha> --dir <build folder>');
     process.exit(2);
   }
-  checkLiveSite({ url, commit }).then(
-    () => console.log(`${commit} is live and ${PAGES.length} pages responded.`),
+  checkLiveSite({ url, commit, dir }).then(
+    ({ pages, assets }) => console.log(`${commit} is live. ${pages} pages match the build and ${assets} assets load.`),
     (err) => {
       console.error(err.message);
       process.exit(1);
