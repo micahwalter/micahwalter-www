@@ -1,0 +1,41 @@
+name: Lane label
+
+# Labels each pull request green, yellow or red by the files it changes. See
+# docs/software-factory.md for what the lanes mean.
+#
+# The rules come from main, so changing them in a pull request doesn't change that
+# pull request's own label. Never run the pull request's code here, because the
+# token can write.
+#
+# GitHub blocks pull_request_target in public repos, so this uses pull_request.
+# Pull requests from forks get a read-only token there, so they aren't labelled.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: lane-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Lane label
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Label by changed files
+        if: hashFiles('scripts/ci/lane-label.js') != '' # Not on main until this is first merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/lane-label.js --repo "$GITHUB_REPOSITORY" --pr "$PR"
