@@ -3,6 +3,30 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-24: Step 2, screenshots and live-site check
+
+**Built**
+
+- Pull requests that change pages get a comment linking to phone-size screenshots of those pages. They're one
+  web page that opens in the browser, kept for 14 days.
+- After a deploy, the live-site check compares key pages and the newest post with the build, and checks
+  that their scripts, styles and fonts load. Before, an old cached page could pass.
+
+**Decisions**
+
+- The job that builds and photographs a pull request can't write anything or see secrets. A separate job,
+  which runs none of that code, posts the comment.
+- Screenshots don't block merging. A changed component shows the pages that use it. If that's
+  more than six, or it's in the site layout, the main pages are shown instead.
+
+**Known limits**
+
+- Drafts have no page in a production build, so they get no screenshot.
+- Images added to a post but not yet uploaded to S3 look broken.
+- Opening the screenshots needs a GitHub sign-in.
+- Single photo, exposure and gallery pages show the first one in their list, and need the photo API to be up.
+- The new live-site check has not run against the live site yet.
+
 ## 2026-12-24: Step 2, lane labels
 
 **Built**

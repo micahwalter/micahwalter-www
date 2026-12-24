@@ -1,0 +1,104 @@
+name: Screenshots
+
+# Takes phone-size screenshots of the pages a pull request changes, and links to
+# them in a comment. This is only a help for reviewing: it doesn't block merging.
+#
+# The first job runs the pull request's code, so it gets no secrets and can't
+# write anything. Only the second job can comment, and it runs no code from the
+# pull request.
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'content/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.ts'
+      - 'postcss.config.mjs'
+      - 'tailwind.config.ts'
+      - 'scripts/ci/screenshots.js'
+      - '.github/workflows/screenshots.yml'
+
+permissions: {}
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  take:
+    name: Take screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # The merge commit and its parents, to list what changed
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund playwright-core@1.63.0
+      - run: npm run build
+        env:
+          # Public addresses, so photos and post images show up
+          NEXT_PUBLIC_CDN_URL: https://www.micahwalter.com
+          NEXT_PUBLIC_PHOTO_API_URL: https://api.micahwalter.com/photos
+      - name: Take screenshots
+        shell: bash # Also fails if git diff does
+        run: >
+          git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD |
+          node scripts/ci/screenshots.js --dir out --output screenshots.html
+      - name: Upload screenshots
+        id: upload
+        if: hashFiles('screenshots.html') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: screenshots.html
+          archive: false # One file, so it opens in the browser instead of downloading a zip
+          retention-days: 14
+
+  comment:
+    name: Link to screenshots
+    needs: take
+    # Forks get a read-only token, so there is no comment. The file is still on the run page.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Add or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.take.outputs.artifact }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]*$ ]] || exit 1
+          marker='<!-- screenshots -->'
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT"
+          body="$marker
+          📱 **[Phone screenshots]($url)** of the pages this changes, at ${SHA:0:7}. Sign in to GitHub to open them. They're kept for 14 days."
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -z "$ARTIFACT" ]; then
+            [ -n "$id" ] || exit 0
+            body="$marker
+          📱 No pages to show at ${SHA:0:7}."
+          fi
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --silent
+          fi
