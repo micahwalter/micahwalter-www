@@ -6,7 +6,7 @@
 | Step | Status |
 |---|---|
 | 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
-| 2. Cover the scary parts | Newsletter sending is done. Alarm emails moved to the `aws` repo and are in review there. Next: lane labels, phone-size screenshots, a stricter live-site check |
+| 2. Cover the scary parts | Newsletter sending is done. Alarm emails are live, from the `aws` repo. Lane labels are built. Next: phone-size screenshots, a stricter live-site check |
 | 3. AI-DLC v2 pilot | Not started |
 | 4. Scheduled upkeep | Not started |
 | 5. Operations by request | Not started |
@@ -73,6 +73,10 @@ A check labels each pull request by the files it touches. The strictest lane win
 - the factory's own rules: `CLAUDE.md`, `.claude/`, Copilot instructions
 
 Posts stay yellow because they're published in your voice.
+
+`lane-label.yml` adds the label, using the rules in `scripts/ci/lane-label.js`. Its run summary says which
+files decided the lane. It always runs the copy on `main`, so a pull request can't change its own lane.
+Dependency updates are yellow for now; step 4 will teach it to recognise patch-level ones.
 
 **Earning automatic merges:** after 20 green pull requests in a row with no revert or follow-up fix.
 One revert sends that kind of change back to you.

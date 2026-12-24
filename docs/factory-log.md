@@ -3,7 +3,30 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-24: Step 2, lane labels
+
+**Built**
+
+- Every pull request gets a `lane: green`, `lane: yellow` or `lane: red` label, based on the files it changes.
+
+**Decisions**
+
+- The strictest file wins. Anything the rules don't recognise is yellow, never green.
+- The rules also look inside code changes for photo coordinates, subscribers, credentials and deletions.
+  That catches sensitive code in new files, at the cost of the odd label that's too strict.
+- Deleting anything under `content/` is red.
+- The label is advice. It doesn't block merging, and automatic merges (step 6) shouldn't trust it alone,
+  because anyone who can edit labels can change it.
+
+**Known limits**
+
+- It starts working on the first pull request after it merges.
+- A place name shown with a photo isn't treated as sensitive. Only coordinates and the main photo
+  location files are.
+
 ## 2026-12-24: Step 2, alarm emails
+
+**After merging:** deployed to both regions from the `aws` repo, and both email subscriptions are confirmed.
 
 **Built**
 
@@ -26,7 +49,7 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Known limits**
 
-- Not yet tried on real AWS. Each region's confirmation email has to be clicked before alerts arrive.
+- No real alert has been seen yet. The test is in `docs/alarm-alerts.md` in the `aws` repo.
 - Alarms that were already on at deploy time don't send an email. Check the console once.
 
 ## 2026-12-24: Step 2, newsletter sending
