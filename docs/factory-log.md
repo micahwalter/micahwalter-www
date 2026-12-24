@@ -12,9 +12,10 @@ What was done, why, and what we learned. Newest first. The plan is in
 **Decisions**
 
 - The strictest file wins. Anything the rules don't recognise is yellow, never green.
-- The rules also look inside code changes for photo coordinates, subscribers, credentials and deletions.
+- The rules also look inside code changes for photo coordinates, subscribers, email sending,
+  credentials and deletions.
   That catches sensitive code in new files, at the cost of the odd label that's too strict.
-- Deleting anything under `content/` is red.
+- Deleting anything under `content/` is red, and so is moving a post to where the site won't load it.
 - The label is advice. It doesn't block merging, and automatic merges (step 6) shouldn't trust it alone,
   because anyone who can edit labels can change it.
 

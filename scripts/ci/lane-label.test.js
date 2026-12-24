@@ -70,6 +70,38 @@ test('file names cannot break out of the summary', () => {
   assert.equal(text.split('`').length, 3);
 });
 
+test('red: agent conventions and the photo migration script', () => {
+  assert.equal(laneOf(file('aidlc-docs/workflow-conventions.md')), 'red');
+  assert.equal(laneOf(file('scripts/migrate-photos.js')), 'red');
+});
+
+test('code inside docs folders is not green, and is checked for sensitive changes', () => {
+  assert.equal(laneOf(file('docs/helper.js')), 'yellow');
+  assert.equal(laneOf(file('docs/helper.js', { patch: '+const passcode = input;' })), 'red');
+  assert.equal(laneOf(file('docs/diagram.png', { patch: undefined, changes: 0 })), 'green');
+});
+
+test('scripts inside HTML pages are checked', () => {
+  assert.equal(laneOf(file('public/sketch-files/a/sketch.html', { patch: '+show(photo.latitude)' })), 'red');
+});
+
+test('new code that sends email or deletes files is red', () => {
+  for (const patch of ["+  Source: 'newsletter.campaigns',", "+  DetailType: 'NewsletterSendRequested',",
+    '+await ses.send(new SendEmailCommand(input));', '+client.SendBulkTemplatedEmail(ctx, in)',
+    "+fs.rmSync('content/posts', { recursive: true });", '+await fs.promises.unlink(path);', '+rm -rf content']) {
+    assert.equal(laneOf(file('scripts/new.js', { patch })), 'red', patch);
+  }
+  assert.equal(laneOf(file('scripts/new.js', { patch: '+const form = platform(x);' })), 'yellow');
+});
+
+test('moving a post where the site no longer loads it is red', () => {
+  const from = 'content/posts/2026-01-01-x/index.md';
+  const move = (to) => laneOf(file(to, { status: 'renamed', previous_filename: from }));
+  assert.equal(move('docs/archive.md'), 'red');
+  assert.equal(move('content/posts/2026-01-01-x/archive.md'), 'red');
+  assert.equal(move('content/posts/2026-01-02-x/index.md'), 'yellow');
+});
+
 async function withGitHub({ labels, files }, run) {
   const calls = [];
   const server = http.createServer((req, res) => {

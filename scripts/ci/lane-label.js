@@ -22,24 +22,26 @@ const RED_PATHS = [
   [/^infra\//, 'infrastructure'],
   [/^\.github\//, 'GitHub workflows and settings'],
   [/^scripts\/ci\//, 'checks and deploy scripts'],
-  [/(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/|^\.mcp\.json$|^\.aidlc-rule-details\//, 'rules for agents'],
+  [/(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/|^\.mcp\.json$|^\.aidlc-rule-details\/|^aidlc-docs\/workflow-conventions\.md$/, 'rules for agents'],
   [/^(scripts\/email-send|cli\/)/, 'newsletter sending'],
   [/^app\/newsletter\//, 'subscriber data'],
-  [/^app\/upload\/|^lib\/photos-api\.|^components\/(PhotoStaticMap|ApiPhotoDetail|ExifDisplay)\.|^scripts\/(import-photos|update-photo-exif)\./, 'photo location'],
+  [/^app\/upload\/|^lib\/photos-api\.|^components\/(PhotoStaticMap|ApiPhotoDetail|ExifDisplay)\.|^scripts\/(import-photos|migrate-photos|update-photo-exif)\./, 'photo location'],
   [/^scripts\/lib\/(tickets-credentials|allocate-post-id)\./, 'credentials'],
   [/^scripts\/cleanup-/, 'deletes data'],
 ];
 
 // Catches sensitive code in files the list above doesn't know about.
-const CODE = /\.(c|m)?(j|t)sx?$|\.(sh|go|py|json|ya?ml)$/;
+const CODE = /\.(c|m)?(j|t)sx?$|\.(sh|go|py|json|ya?ml|html?)$/;
 const RED_CHANGES = [
   [/latitude|longitude|\bgps/i, 'photo location'],
   [/subscriber|unsubscribe/i, 'subscriber data'],
+  [/newsletter\.campaigns|NewsletterSendRequested|Send(Bulk|Templated|Raw)?(Templated)?Email/, 'newsletter sending'],
   [/passcode|credential|secret/i, 'credentials'],
-  [/DeleteObject|s3 rm\b|--delete\b/, 'deletes data'],
+  [/DeleteObject|s3 rm\b|--delete\b|\b(rm|rmdir|unlink)(Sync)?\(|\brm -/, 'deletes data'],
 ];
 
-const GREEN_PATHS = [/^docs\//, /^aidlc-docs\//, /^README\.md$/];
+const GREEN_PATHS = [/^(docs|aidlc-docs)\/.*\.(md|txt|png|jpe?g|gif|webp)$/, /^README\.md$/];
+const POST = /^content\/posts\/[^/]+\/index\.md$/;
 
 function classifyFile(file) {
   const paths = [file.filename, file.previous_filename].filter(Boolean);
@@ -48,6 +50,10 @@ function classifyFile(file) {
   }
   if (file.status === 'removed' && file.filename.startsWith('content/')) {
     return { lane: 'red', reason: 'deletes content' };
+  }
+  // The site only loads posts from this path, so moving one elsewhere unpublishes it.
+  if (POST.test(file.previous_filename) && !POST.test(file.filename)) {
+    return { lane: 'red', reason: 'unpublishes a post' };
   }
   if (paths.every((p) => GREEN_PATHS.some((g) => g.test(p)))) {
     return { lane: 'green', reason: 'internal docs' };
