@@ -198,7 +198,7 @@ async function shoot(context, url) {
       fullPage: true,
       clip: { x: 0, y: 0, width: PHONE.width, height: Math.min(height, MAX_HEIGHT) },
     });
-    return { url, top, image, notes: [wide && 'Wider than the screen', height > MAX_HEIGHT && 'Cut off'].filter(Boolean) };
+    return { url, top, image, notes: [wide && 'Wider than the screen', height > MAX_HEIGHT && 'Longer than shown'].filter(Boolean) };
   } catch (err) {
     return { url, notes: [`No screenshot: ${err.message.split('\n')[0]}`] };
   } finally {

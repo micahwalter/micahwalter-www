@@ -7,7 +7,8 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Built**
 
-- The screenshots now show inside the pull request comment. Tapping one opens the whole page. The link to all of
+- The screenshots now show inside the pull request comment. Tapping one opens a longer
+  version, up to about three and a half screens. The link to all of
   them on one page stays.
 - The custom 404 page and the Mastodon page are photographed when they change.
 
@@ -16,7 +17,8 @@ What was done, why, and what we learned. Newest first. The plan is in
 - GitHub can't upload images to a comment from a workflow, so they're kept on a `pr-screenshots` branch, in a
   folder per pull request. The branch only ever has one commit, so old images don't pile up. S3 was the other
   option, but it would give pull request workflows access to AWS.
-- A pull request's images are deleted when it closes. Any that get missed go the next time the branch is updated.
+- A pull request's images are deleted when it closes. A daily run catches any that were missed, because GitHub
+  starts no workflow when a pull request with merge conflicts closes.
 - The job that writes the comment now also has `contents: write`, for that branch. It runs none of the pull
   request's scripts or site code, and only accepts JPEG files with the expected names.
 
