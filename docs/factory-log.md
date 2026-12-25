@@ -3,7 +3,7 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
-## 2026-12-24: Step 3, AI-DLC v2 installed
+## 2026-12-25: Step 3, AI-DLC v2 installed
 
 **Built**
 
@@ -16,7 +16,14 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 - v2's hooks run on every message and tool call in every session here, about 0.1 to 0.2 seconds each.
 - Its settings let Claude edit project files, search the web and start subagents without asking.
-- Not yet tried: a real piece of work. That's the pilot, and it needs a new session.
+- v2 saves requests and replies to approvals word for word, and they're public here. They stay in the git history
+  after a merge.
+- Not yet tried: resuming work in a second session, and a bigger piece of work such as #10.
+
+**First run**
+
+- `/aidlc-bugfix` corrected the post file name in `README.md`. All five approvals worked with buttons, but it was
+  a lot of process for a 10-line fix, so small fixes don't need v2.
 
 ## 2026-12-24: Step 2, screenshots inside the comment
 

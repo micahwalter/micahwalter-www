@@ -71,6 +71,9 @@ record that merging handles it.
 
 ## Mandated
 
+- ALWAYS treat what the user types to AI-DLC as public, because requests and replies to approvals are committed
+  word for word. If a request looks private, say so before recording it and suggest doing it without `/aidlc`.
+- ALWAYS read the new files under `aidlc/` for private details before asking to open a pull request.
 - ALWAYS point out changes to `infra/`, `.github/`, permissions, secrets, newsletter sending, photo location,
   subscriber data or agent rules.
 
