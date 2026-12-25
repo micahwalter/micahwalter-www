@@ -100,20 +100,19 @@ jobs:
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
-      ARTIFACT: ${{ needs.take.result == 'success' && needs.take.outputs.artifact || '' }}
+      UPLOADED: ${{ needs.take.outputs.artifact }}
       TAKEN: ${{ needs.take.result }}
-      ACTION: ${{ github.event.action }}
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
       BRANCH: pr-screenshots
     steps:
       - uses: actions/download-artifact@v8
-        if: env.ARTIFACT != ''
+        if: env.TAKEN == 'success' && env.UPLOADED != ''
         with:
           name: comment-images
           path: images
       - name: Check the images
-        if: env.ARTIFACT != ''
+        if: env.TAKEN == 'success' && env.UPLOADED != ''
         shell: bash
         run: |
           # They were made by the pull request's code, so only accept what's expected.
@@ -123,9 +122,22 @@ jobs:
             [[ "$file" == *.json || "$(file -b --mime-type "$file")" == image/jpeg ]] || { echo "Not a JPEG"; exit 1; }
           done
           [ "$(du -sm images | cut -f1)" -le 30 ] || { echo "Too big"; exit 1; }
+          [[ "$UPLOADED" =~ ^[0-9]+$ ]] || exit 1
+          echo "ARTIFACT=$UPLOADED" >> "$GITHUB_ENV" # Not set if anything above failed
       - name: Update the images branch
+        id: branch
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
+          # Changes the comment on a closed pull request to keep the link, but not the images.
+          retire_comment() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$1/comments" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- screenshots -->"))) | {id, body}' > ../old.json || return 1
+            [ -s ../old.json ] || return 0
+            jq -rs '.[0].body | split("\n<table>")[0] | sub(" Tap one to see more of the page, or \\[see"; " The images were removed when this closed. [See")' ../old.json > ../old.md || return 1
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$(jq -rs '.[0].id' ../old.json)" -F body=@../old.md --silent
+          }
+
           gh auth setup-git
           git init -q store
           cd store
@@ -133,20 +145,19 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           for attempt in 1 2 3 4 5; do
-            : > ../closed.txt
             old=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
             if [ -n "$old" ]; then
               git fetch -q --depth 1 origin "$old"
               git read-tree -u --reset "$old"
             fi
             # Drop this pull request's old images, and any left behind by closed ones.
-            for folder in $(git ls-files | cut -d/ -f1 | sort -u); do
-              state=open
-              if [[ "$folder" != "$PR" && "$folder" =~ ^[0-9]+$ ]]; then
-                state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$folder" --jq .state || echo unknown)
+            # The comment goes first, so if that fails the images stay and the next run tries again.
+            for folder in $(git ls-files | cut -d/ -f1 | grep -E '^[0-9]+$' | sort -u); do
+              if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$folder" --jq .state)" = closed ]; then
+                if retire_comment "$folder"; then rm -rf "./$folder"; fi
+              elif [ "$folder" = "$PR" ]; then
+                rm -rf "./$folder"
               fi
-              if [ "$state" = closed ]; then echo "$folder" >> ../closed.txt; fi
-              if [[ "$folder" = "$PR" || "$state" = closed ]]; then rm -rf "./$folder"; fi
             done
             if [ -n "$ARTIFACT" ]; then
               mkdir -p "$PR/$SHA"
@@ -163,31 +174,12 @@ jobs:
           echo "Could not update $BRANCH"
           exit 1
       - name: Add or update the comment
+        if: ${{ !cancelled() && steps.branch.outcome == 'success' && github.event_name == 'pull_request' && github.event.action != 'closed' }}
         shell: bash
         run: |
-          [[ "$ARTIFACT" =~ ^[0-9]*$ ]] || exit 1
           marker='<!-- screenshots -->'
-          find_comment() {
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$1/comments" \
-              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | {id, body}" > found.json
-            id=$(jq -rs '.[0].id // empty' found.json)
-          }
-          update_comment() {
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md --silent
-          }
-
-          # Closed pull requests: keep the link, but not the images that were just deleted.
-          if [ "$ACTION" = closed ]; then echo "$PR" >> closed.txt; fi
-          for number in $(sort -u closed.txt); do
-            find_comment "$number"
-            if [ -n "$id" ]; then
-              jq -rs '.[0].body | split("\n<table>")[0] | sub(" Tap one to see more of the page, or \\[see"; " The images were removed when this closed. [See")' found.json > body.md
-              update_comment
-            fi
-          done
-          if [[ -z "$PR" || "$ACTION" = closed ]]; then exit 0; fi
-
-          find_comment "$PR"
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
           if [ -n "$ARTIFACT" ]; then
             all="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT"
             images="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/raw/$BRANCH/$PR/$SHA"
@@ -206,13 +198,13 @@ jobs:
             ' images/manifest.json >> body.md
           elif [ -z "$id" ]; then
             exit 0
-          elif [ "$TAKEN" != success ]; then
+          elif [[ "$TAKEN" != success || -n "$UPLOADED" ]]; then
             printf '%s\n' "$marker" "📱 The screenshots for ${SHA:0:7} failed. See the checks below." > body.md
           else
             printf '%s\n' "$marker" "📱 No pages to show at ${SHA:0:7}." > body.md
           fi
           if [ -n "$id" ]; then
-            update_comment
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md --silent
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@body.md --silent
           fi
