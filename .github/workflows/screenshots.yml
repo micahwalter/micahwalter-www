@@ -153,7 +153,8 @@ jobs:
             # Drop this pull request's old images, and any left behind by closed ones.
             # The comment goes first, so if that fails the images stay and the next run tries again.
             for folder in $(git ls-files | cut -d/ -f1 | grep -E '^[0-9]+$' | sort -u); do
-              if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$folder" --jq .state)" = closed ]; then
+              state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$folder" --jq .state) || continue
+              if [ "$state" = closed ]; then
                 if retire_comment "$folder"; then rm -rf "./$folder"; fi
               elif [ "$folder" = "$PR" ]; then
                 rm -rf "./$folder"
