@@ -3,6 +3,34 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-25: Copilot reviews cut back
+
+- December's 21 Copilot reviews used about $66 of the $70 in monthly credits. It reviewed every push, and chose the most
+  expensive level for 14 of them.
+- Now it reviews each pull request once, at the Lite level. The rules are in `CLAUDE.md`.
+
+## 2026-12-25: Step 3, AI-DLC v2 installed
+
+**Built**
+
+- AI-DLC v2.12.0 for Claude Code, committed to the repo so every new session has it.
+- Project rules that put the Working Agreement ahead of v2's defaults: pull requests only, no deployment
+  stages, nothing private in its records.
+- v1's rules are removed. Its records stay in `aidlc-docs/` as an archive.
+
+**Known limits**
+
+- v2's hooks run on every message and tool call in every session here, about 0.1 to 0.2 seconds each.
+- Its settings let Claude edit project files, search the web and start subagents without asking.
+- v2 saves requests and replies to approvals word for word, and they're public here. They stay in the git history
+  after a merge.
+- Not yet tried: resuming work in a second session, and a bigger piece of work such as #10.
+
+**First run**
+
+- `/aidlc-bugfix` corrected the post file name in `README.md`. All five approvals worked with buttons, but it was
+  a lot of process for a 10-line fix, so small fixes don't need v2.
+
 ## 2026-12-24: Step 2, screenshots inside the comment
 
 **Built**

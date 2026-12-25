@@ -1,6 +1,7 @@
 # Migrating to AI-DLC v2: current state and plan
 
-**Status:** proposal for review. Nothing has been migrated.
+**Status:** v2.12.0 is installed, as described in PR 1 below. A first small run worked (see [First run](#first-run)).
+Resuming work in a second session hasn't been tried.
 **Note:** the "current state" below was recorded before Cursor's files and `AGENTS.md` were removed in step 1.
 **Context:** this is step 3 of [the software factory proposal](software-factory.md). Pull request checks come first.
 **Researched:** 2026-12-24, against AI-DLC **v2.12.0** (tag commit `a278ff75`, latest stable).
@@ -27,6 +28,8 @@ Four findings shape the plan:
 
 Decided:
 
+- **v2's records can be public.** Agreed on 2026-12-25, on the basis that anything typed to v2 is treated like a
+  public GitHub comment.
 - **Claude Code only.** Cursor is no longer used here.
 - **Claude can commit and push to its own branches without asking.** Opening a pull request and merging
   still need approval.
@@ -35,7 +38,6 @@ Decided:
 |---|---|---|
 | 1 | How is v2 installed? | Copy channel, committed to the repo. Cost: 393 files, about 16 MB (4 MB compressed). |
 | 2 | What happens to v1 records? | Keep `aidlc-docs/` in place as a read-only archive and rename its state file. |
-| 3 | Are you happy publishing v2's audit trail? | Decide before the pilot. This repo is public, and v2 commits your requests and replies. |
 
 ## Current state (v1)
 
@@ -173,12 +175,37 @@ Start a **new** single-repository cloud session after PR 1 merges, so the hooks 
 - the committed audit files contain nothing you wouldn't publish
 - the process feels proportionate to the change
 
+### First run
+
+On 2026-12-25, `/aidlc-bugfix` fixed the post file name in `README.md` on a trial branch.
+
+- It took about 19 minutes, including waiting for answers. Five approvals were given with buttons, and work
+  carried on after each.
+- It skipped the deployment stages, opened no pull request and edited none of v2's own files.
+- A 10-line fix added about 2,800 lines of records, part of them a one-time scan of the repo. Use v2 for bigger
+  work and ask Claude directly for small fixes.
+
 ### Afterwards
 
 - **If it works:** run `/aidlc-practices-discovery` to fill in `team.md`.
 - **If it doesn't:** revert PR 1. v1 and its state file come back unchanged.
 - **Upgrades:** v2 releases often (2.11.0 to 2.12.0 took about two months). Upgrade on purpose, in
   its own PR, using the steps above without the `cp` line.
+
+### Keeping our changes through upgrades
+
+Tested by upgrading 2.11.5 to 2.12.0 with changes in place:
+
+| Change | Result |
+|---|---|
+| Rules in `aidlc/spaces/default/memory/` | Kept |
+| Our own settings in `.claude/settings.json` | Kept |
+| Our own skill in `.claude/skills/` | Kept |
+| An edit to a file AI-DLC ships | Upgrade refused and nothing changed, until the edit was removed |
+| A hand-written profile in `.claude/scopes/` | Kept, but `doctor` failed. Use an AI-DLC plugin for this. |
+
+A plugin surviving an upgrade is documented upstream but not tested here. `org.md` is never refreshed, so compare
+it with the new release's copy when upgrading.
 
 ## Risks
 

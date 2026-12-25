@@ -22,7 +22,7 @@ const RED_PATHS = [
   [/^infra\//, 'infrastructure'],
   [/^\.github\//, 'GitHub workflows and settings'],
   [/^scripts\/(ci\/|publish-)/, 'checks and deploy scripts'],
-  [/(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/|^\.mcp\.json$|^\.aidlc-rule-details\/|^aidlc-docs\/workflow-conventions\.md$|^docs\/software-factory\.md$/, 'rules for agents'],
+  [/(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/|^\.mcp\.json$|^aidlc\/spaces\/[^/]+\/memory\/|^aidlc-docs\/workflow-conventions\.md$|^docs\/software-factory\.md$/, 'rules for agents'],
   [/^(scripts\/email-send|cli\/)/, 'newsletter sending'],
   [/^app\/newsletter\//, 'subscriber data'],
   [/^app\/upload\/|^lib\/photos-api\.|^components\/(PhotoStaticMap|ApiPhotoDetail|ExifDisplay)\.|^scripts\/(import-photos|migrate-photos|update-photo-exif|optimize-images)\./, 'photo location'],
