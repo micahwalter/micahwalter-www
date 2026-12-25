@@ -1,0 +1,8 @@
+{
+  "stage": "requirements-analysis",
+  "ids": [
+    { "id": "FR1", "kind": "functional" },
+    { "id": "FR2", "kind": "functional" },
+    { "id": "NFR1", "kind": "non-functional" }
+  ]
+}
