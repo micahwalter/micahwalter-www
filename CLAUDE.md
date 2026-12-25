@@ -30,6 +30,16 @@ checks the workflow files and CloudFormation templates.
 - `npm run lint` is not configured. It opens an interactive setup, so don't run it.
 - The build may rewrite `public/mastodon.json`. Don't commit that change.
 
+### Reviews
+
+Copilot reviews cost credits, so each pull request gets one automatic review at the Lite level.
+
+- Review your own diff and run the checks before opening a pull request.
+- Fix real problems from a review in one push. Don't request another review or wait for one.
+- Ask the user before requesting a Balanced review, and only for risky changes such as `infra/` or newsletter
+  sending. Don't use Max.
+- If Copilot is out of credits, carry on without it. **Checks passed** is the check that blocks a merge.
+
 ### Larger work: AI-DLC v2
 
 Installed in `.claude/` and on trial. Use it only when the user asks for it or types `/aidlc`. Posts and small

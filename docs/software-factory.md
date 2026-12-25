@@ -46,7 +46,7 @@ Everything that would let you trust that without watching is missing.
 | **Shape** | Claude Code. AI-DLC v2 for larger work, a short plan for small work | v1, Cursor only |
 | **Build** | Claude Code cloud session, on its own branch | Works |
 | **Verify** | GitHub Actions: build, tests, workflow and CloudFormation checks | Missing |
-| **Review** | Copilot on every pull request; Claude answers and fixes | Missing |
+| **Review** | Claude checks its own work, then one Lite Copilot review; Claude answers and fixes | Working |
 | **Ship** | You merge; GitHub Actions deploys, then checks the live site | No live check |
 | **Operate** | Scheduled Claude tasks, plus fixed AWS jobs in GitHub Actions | Missing |
 | **Improve** | Monthly: what got reverted, what waited, which rule to tighten | Missing |
@@ -128,7 +128,7 @@ workflow now starts the checks itself. The first new post after merging will be 
 These are settings I can't change from a session. All of them are for step 1.
 
 1. Install the Claude GitHub App on this repo, from <https://claude.ai/connect-github>.
-2. Turn on automatic Copilot review, with "Review new pushes", in the repo's ruleset settings.
+2. Turn on automatic Copilot review in your GitHub settings, at the Lite level, with "Review new pushes" off.
 3. In the same ruleset, require the status check named **Checks passed**.
 
 ## How we'll know it works
@@ -157,7 +157,7 @@ results to wait for.
 - Whether repository hooks run in scheduled tasks
 - Whether a cloud session can start a GitHub Actions job, which step 5 depends on
 - Whether starting checks from the post ID workflow satisfies the required check
-- What Copilot review will cost on your plan; it uses AI credits per review
+- What Copilot review costs at the Lite level. December's 21 reviews, mostly at Max, used about $66 of credits
 
 ## Sources
 

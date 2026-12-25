@@ -3,6 +3,12 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-25: Copilot reviews cut back
+
+- December's 21 Copilot reviews used about $66 of the $70 in monthly credits. It reviewed every push, and chose the most
+  expensive level for 14 of them.
+- Now it reviews each pull request once, at the Lite level. The rules are in `CLAUDE.md`.
+
 ## 2026-12-25: Step 3, AI-DLC v2 installed
 
 **Built**
