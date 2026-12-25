@@ -161,6 +161,7 @@ jobs:
               fi
             done
             if [ -n "$ARTIFACT" ]; then
+              rm -rf "./$PR" # Still there if the lookup above failed
               mkdir -p "$PR/$SHA"
               cp ../images/*.jpg "$PR/$SHA/"
             fi
