@@ -1,0 +1,9 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR2", "NFR1"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "README.md" },
+    { "id": "FR2", "status": "OK", "target": "README.md" },
+    { "id": "NFR1", "status": "Deferred", "target": "npm run build and npm test run in the next stage, Build and Test" }
+  ]
+}

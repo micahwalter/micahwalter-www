@@ -172,7 +172,7 @@ blog post:new "My Awesome Blog Post"
 ```
 
 This creates:
-- `content/posts/YYYY-MM-DD-slug/index.mdx` with frontmatter template
+- `content/posts/YYYY-MM-DD-slug/index.md` with frontmatter template
 - Post starts with `draft: true` by default
 - Visible in dev mode, hidden in production builds
 
@@ -180,7 +180,7 @@ This creates:
 
 Create a folder: `content/posts/2024-01-15-my-post-title/`
 
-Create `index.mdx` with frontmatter:
+Create `index.md` with frontmatter:
 
 ```yaml
 ---
@@ -248,10 +248,10 @@ The `id` field is the primary key for the `newsletter_sends` DynamoDB table and 
 content/
 └── posts/
     ├── 2024-01-15-building-ai-agents/
-    │   ├── index.mdx
+    │   ├── index.md
     │   └── cover.jpg
     ├── 2024-02-03-serverless-architecture/
-    │   ├── index.mdx
+    │   ├── index.md
     │   ├── cover.jpg
     │   └── diagram.png
     └── ...
@@ -294,7 +294,7 @@ blog photos:import ~/vacation-photos --category Travel
    - Date and time photo was taken
 3. Creates post folder: `content/posts/YYYY-MM-DD-slug/`
 4. Copies original photo to folder
-5. Generates `index.mdx` with frontmatter populated from EXIF
+5. Generates `index.md` with frontmatter populated from EXIF
 
 **Date handling:**
 - Folder date = Today (upload/post date)
@@ -341,10 +341,10 @@ Photos are stored alongside blog posts with `type: photo`:
 ```
 content/posts/
 ├── 2026-02-16-sunset-park/
-│   ├── index.mdx        # Photo post with EXIF metadata
+│   ├── index.md         # Photo post with EXIF metadata
 │   └── photo.jpg        # Original photo
 ├── 2026-02-15-beach-walk/
-│   ├── index.mdx
+│   ├── index.md
 │   └── photo.jpg
 └── ...
 ```
@@ -415,7 +415,7 @@ blog photos:import ~/Desktop/vacation-photos
 blog photos:tag --all --profile www
 
 # 3. Review and edit generated posts
-# Edit content/posts/2026-02-16-*/index.mdx
+# Edit content/posts/2026-02-16-*/index.md
 
 # 4. Optimize images
 blog images:optimize
@@ -553,7 +553,7 @@ cp ~/photo.jpg content/posts/2024-01-15-my-post/cover.jpg
 blog images:sync --profile www
 
 # 4. Commit (only MDX, images are gitignored)
-git add content/posts/2024-01-15-my-post/index.mdx
+git add content/posts/2024-01-15-my-post/index.md
 git commit -m "Add new blog post"
 git push
 ```
@@ -827,7 +827,7 @@ Email posts are authored in `content/posts/` with `type: email` frontmatter. A s
 
 ```bash
 # 1. Create a new email post
-# content/posts/2026-03-08-march-2026/index.mdx
+# content/posts/2026-03-08-march-2026/index.md
 # frontmatter: type: email, id: 142, draft: false
 
 # 2. Send a test email to yourself first
