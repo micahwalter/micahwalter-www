@@ -12,6 +12,7 @@ on:
       - 'lib/**'
       - 'scripts/**'
       - 'package.json'
+      - 'package-lock.json'
       - 'next.config.ts'
       - 'tailwind.config.ts'
       - '.github/workflows/deploy.yml'
