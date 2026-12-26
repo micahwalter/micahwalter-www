@@ -3,6 +3,28 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-26: Step 5, rollback
+
+**Built**
+
+- The site deploy can now put an earlier version back. It rebuilds that commit, publishes it and runs the usual
+  live-site check. It only accepts commits that were once the latest version of `main`, so unreviewed code can't
+  be deployed this way. It needs no new AWS permissions.
+
+**Learned**
+
+- Cloud sessions aren't allowed to start Actions jobs, so the user starts these from the Actions page.
+- After a rollback, the morning health check reports that the live site isn't the last deployed version. That's a
+  useful reminder that the site is still rolled back.
+
+**Not tested until used:** a real rollback. The commit checks were run against real and made-up commits.
+
+## 2026-12-26: Photo locations rounded in the API
+
+- Photos processed before #155 still had locations finer than about 1 km in the public API, because the planned
+  reprocessing never happened. The API now rounds every location it returns (#170), and a check of the live API
+  found none finer than intended.
+
 ## 2026-12-26: Step 4, morning health check
 
 **Built**

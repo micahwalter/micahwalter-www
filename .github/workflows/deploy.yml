@@ -17,7 +17,14 @@ on:
       - 'tailwind.config.ts'
       - '.github/workflows/deploy.yml'
 
-  workflow_dispatch:  # Allow manual triggering
+  # Started by hand, this deploys main again. With a commit, it puts the site back to
+  # that version. The next merge deploys main again, so also revert whatever broke it.
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Roll back to this commit (full ID, already on main). Empty deploys main
+        type: string
+        default: ''
 
 permissions:
   id-token: write  # Required for OIDC
@@ -43,6 +50,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.commit && '0' || '1' }}
+
+      # Only code that was merged may run here, because this job can change the live site.
+      - name: Switch to the version to roll back to
+        if: inputs.commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the full 40-character commit ID"; exit 1; }
+          git rev-list --first-parent origin/main | grep -x "$COMMIT" > /dev/null || { echo "::error::That commit was never the latest version of main"; exit 1; }
+          cp scripts/ci/check-live-site.js "$RUNNER_TEMP/"
+          git checkout --detach "$COMMIT"
+          # Older versions may not have this check, or may have an older one.
+          mkdir -p scripts/ci && cp "$RUNNER_TEMP/check-live-site.js" scripts/ci/
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -83,7 +105,10 @@ jobs:
           NEXT_PUBLIC_GISCUS_REPO_ID: ${{ secrets.NEXT_PUBLIC_GISCUS_REPO_ID }}
 
       - name: Record the commit being deployed
-        run: echo "{\"commit\":\"$GITHUB_SHA\"}" > out/version.json
+        run: |
+          COMMIT=$(git rev-parse HEAD)
+          echo "COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "{\"commit\":\"$COMMIT\"}" > out/version.json
 
       - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4
@@ -125,7 +150,7 @@ jobs:
             --paths "/*"
 
       - name: Check the live site
-        run: node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit "$GITHUB_SHA" --dir out
+        run: node scripts/ci/check-live-site.js --url https://www.micahwalter.com --commit "$COMMIT" --dir out
 
       - name: Deployment summary
         run: |
