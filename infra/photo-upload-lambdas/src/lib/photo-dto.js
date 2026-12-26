@@ -2,8 +2,12 @@
  * Map DynamoDB Photo → public DTO (never expose precise GPS).
  */
 
+const { fuzzPublicCoords } = require('./geo');
+
 function toPublicPhoto(photo) {
   if (!photo) return null;
+  // Round again here: photos saved before the rounding got coarser still hold finer values.
+  const coords = fuzzPublicCoords(photo.publicLatitude, photo.publicLongitude);
   const exif = photo.exif || {};
   return {
     id: photo.id,
@@ -34,8 +38,8 @@ function toPublicPhoto(photo) {
       height: exif.height,
       format: exif.format,
     },
-    publicLatitude: photo.publicLatitude ?? null,
-    publicLongitude: photo.publicLongitude ?? null,
+    publicLatitude: coords.publicLatitude,
+    publicLongitude: coords.publicLongitude,
     city: photo.city ?? null,
     country: photo.country ?? null,
   };
