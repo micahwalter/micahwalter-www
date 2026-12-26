@@ -132,4 +132,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { checkLiveSite, PAGES };
+module.exports = { assetsIn, checkLiveSite, PAGES };

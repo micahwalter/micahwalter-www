@@ -3,6 +3,30 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-26: Step 4, morning health check
+
+**Built**
+
+- `health-check.yml` runs every morning, around 6 AM in New York. It checks:
+  - the main pages, the newest post, their scripts and styles, and the RSS feed
+  - the photo and newsletter APIs, the redirect to `www`, and the security certificates
+  - that the live site is the version last deployed, and that no workflow's latest run on `main` failed
+  - pull requests that have waited more than two days (not drafts, and not from forks)
+- When something is wrong, it opens one issue assigned to the owner. It comments when a new problem appears, and
+  closes the issue once everything passes. On a good day it says nothing.
+
+**Decisions**
+
+- It's a GitHub Actions job, not a scheduled Claude task as first planned. Cloud sessions can't reach the live
+  site, the checks need no judgement, and it uses no Claude credits. Claude comes in when there's an issue to fix.
+- It has no AWS access and no secrets. Its token can write issues and read the rest.
+- Each check gets three tries, so one dropped connection isn't reported.
+
+**Known limits**
+
+- It doesn't sign up for the newsletter or upload a photo. It only checks that those APIs answer.
+- GitHub can start scheduled jobs late, and stops them after 60 days without activity in the repo.
+
 ## 2026-12-26: Step 4, dependency updates
 
 **Built**
@@ -16,7 +40,9 @@ What was done, why, and what we learned. Newest first. The plan is in
 
 **Decisions**
 
-- The weekly run may open its one pull request without asking. It can't merge it.
+- It's scheduled for Mondays at 6:44 AM New York time as a Claude task. A test run worked, but had nothing to update, so
+  opening the pull request is still untested.
+- The weekly run may open its one pull request without asking. It's told never to merge.
 - Major versions and Lambda packages are left out. Lambda changes deploy newsletter, ticket or photo code.
 
 **Known limits**

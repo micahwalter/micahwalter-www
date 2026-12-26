@@ -1,0 +1,44 @@
+name: Health check
+
+# Every morning, checks the live site, its APIs, the latest deploys and waiting
+# pull requests. Quiet when all is well. Otherwise it opens an issue assigned to
+# the owner, and closes it once everything passes. No AWS access and no secrets.
+#
+# If the check itself breaks, this workflow fails and GitHub emails about it.
+
+on:
+  schedule:
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Report a made-up problem, to check that the notification arrives
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: health-check
+
+jobs:
+  check:
+    name: Check the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/ci/health-check.js --repo "$GITHUB_REPOSITORY" $TEST
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.test && '--test' || '' }}
