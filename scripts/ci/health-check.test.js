@@ -33,6 +33,7 @@ async function serve(handler, run) {
 function withSite(overrides, run) {
   const live = { ...LIVE, ...overrides };
   return serve((req, res) => {
+    if (req.url === '/lookalike') return res.writeHead(301, { location: `http://${req.headers.host}.example/` }).end();
     if (req.url === '/apex') return res.writeHead(301, { location: `http://${req.headers.host}/` }).end();
     const page = typeof live[req.url] === 'function' ? live[req.url]() : live[req.url];
     res.statusCode = page === undefined ? 404 : 200;
@@ -61,8 +62,10 @@ test('finds each kind of site problem', async () => {
   assert.deepEqual(await siteProblems({ '/newsletter/health': undefined }), ['newsletter api']);
   assert.ok((await siteProblems({ '/_next/static/a.js': undefined })).includes('page /'));
   assert.deepEqual(await siteProblems({}, { certificate: async () => 3 }), Array(3).fill('certificate 127.0.0.1'));
-  assert.deepEqual(await withSite({}, async (url) =>
-    (await checkSite({ site: url, apex: `${url}/`, api: url, delayMs: 1, certificate: async () => 60 })).map((p) => p.key)), ['apex']);
+  for (const path of ['/', '/lookalike']) {
+    assert.deepEqual(await withSite({}, async (url) =>
+      (await checkSite({ site: url, apex: url + path, api: url, delayMs: 1, certificate: async () => 60 })).map((p) => p.key)), ['apex'], path);
+  }
 });
 
 test('an unreachable site is reported, not a crash', async () => {
@@ -116,6 +119,7 @@ async function reported(problems, issues = []) {
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       const path = req.url.replace('/repos/o/r', '');
+      if (req.method !== 'GET') assert.equal(req.headers['content-type'], 'application/json');
       if (req.method !== 'GET') calls.push([`${req.method} ${path}`, JSON.parse(body)]);
       if (path === '/labels') res.statusCode = 422; // Already exists
       res.end(JSON.stringify(req.method === 'GET' ? issues : { number: 7 }));

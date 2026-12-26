@@ -83,7 +83,8 @@ async function checkSite({ site = SITE, apex = APEX, api = API, delayMs = 10000,
     }, delayMs),
     attempt('apex', "The address without `www` doesn't redirect", async () => {
       const { status, location } = await get(apex, { redirect: 'manual' });
-      if (status !== 301 || !location?.startsWith(site)) throw new Error(`HTTP ${status}`);
+      if (status !== 301) throw new Error(`HTTP ${status}`);
+      if (new URL(location, apex).origin !== new URL(site).origin) throw new Error('it goes to another address');
     }, delayMs),
     attempt('photo api', "The photo API isn't working", async () => {
       const { items } = JSON.parse(await getOk(`${api}/photos/?limit=1`));
@@ -106,6 +107,7 @@ function github({ repo, token, apiUrl = 'https://api.github.com' }) {
       method,
       headers: {
         accept: 'application/vnd.github+json',
+        ...(body ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: body && JSON.stringify(body),
