@@ -3,6 +3,28 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-26: Step 4, dependency updates
+
+**Built**
+
+- An `/update-dependencies` skill with the steps for a weekly update: stay within the allowed version ranges, skip
+  releases less than 7 days old, compare the built site before and after, and open one pull request.
+- The first run took `npm audit` from 28 findings to 5, with no criticals left. All 358 pages have the same text and markup
+  as before.
+- A change to `package-lock.json` alone now deploys the site. Before, such an update would have been merged but
+  never published.
+
+**Decisions**
+
+- The weekly run may open its one pull request without asking. It can't merge it.
+- Major versions and Lambda packages are left out. Lambda changes deploy newsletter, ticket or photo code.
+
+**Known limits**
+
+- Still open: `sharp` needs a version outside the allowed range. It only processes our own photos, but the photo upload
+  Lambda uses it too, so it needs its own change. The rest are `postcss` inside Next.js, and `katex` inside
+  `mermaid`. Both only handle content we write.
+
 ## 2026-12-25: Copilot reviews cut back
 
 - December's 21 Copilot reviews used about $66 of the $70 in monthly credits. It reviewed every push, and chose the most

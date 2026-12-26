@@ -1,14 +1,14 @@
 # A small factory for micahwalter.com
 
-**Status:** step 1 of 6 is done and step 2 has started. Finished work is recorded in the
-[factory log](factory-log.md).
+**Status:** steps 1 and 2 are done, step 3 is on trial, and step 4 has started. Finished work is recorded in
+the [factory log](factory-log.md).
 
 | Step | Status |
 |---|---|
 | 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
-| 2. Cover the scary parts | Newsletter sending is done. Alarm emails are live, from the `aws` repo. Lane labels, phone-size screenshots and a stricter live-site check are built |
-| 3. AI-DLC v2 pilot | v2.12.0 is installed. Next: run #10 through it in a new session |
-| 4. Scheduled upkeep | Not started |
+| 2. Cover the scary parts | Done: newsletter tests, alarm emails (from the `aws` repo), lane labels, phone-size screenshots and a stricter live-site check |
+| 3. AI-DLC v2 pilot | v2.12.0 is installed and tried on a small fix. Next: run #10 through it in a new session |
+| 4. Scheduled upkeep | Started. The dependency update is written and has been run once by hand. Next: schedule it weekly, then the morning health check |
 | 5. Operations by request | Not started |
 | 6. Automatic merges | Not started, to be earned |
 
@@ -43,12 +43,12 @@ Everything that would let you trust that without watching is missing.
 | Station | Who runs it | Today |
 |---|---|---|
 | **Intake** | You, by phone, as a chat or a GitHub issue | Works |
-| **Shape** | Claude Code. AI-DLC v2 for larger work, a short plan for small work | v1, Cursor only |
+| **Shape** | Claude Code. AI-DLC v2 for larger work, a short plan for small work | Working. v2 has only done one small fix |
 | **Build** | Claude Code cloud session, on its own branch | Works |
-| **Verify** | GitHub Actions: build, tests, workflow and CloudFormation checks | Missing |
+| **Verify** | GitHub Actions: build, tests, workflow and CloudFormation checks | Working |
 | **Review** | Claude checks its own work, then one Lite Copilot review; Claude answers and fixes | Working |
-| **Ship** | You merge; GitHub Actions deploys, then checks the live site | No live check |
-| **Operate** | Scheduled Claude tasks, plus fixed AWS jobs in GitHub Actions | Missing |
+| **Ship** | You merge; GitHub Actions deploys, then checks the live site | Working |
+| **Operate** | Scheduled Claude tasks, plus fixed AWS jobs in GitHub Actions | Alarm emails only |
 | **Improve** | Monthly: what got reverted, what waited, which rule to tighten | Missing |
 
 Copilot is a useful second opinion because it's a different system from the one writing the code. It
@@ -109,7 +109,8 @@ Each step is useful by itself, and we can stop after any of them.
 3. **AI-DLC v2 pilot.** Install it, then run one real issue through it. #10 (featured post) is a good
    size. *Done when you'd choose to use it again.*
 4. **Scheduled upkeep.** Start with two tasks: a weekly dependency update, and a morning health check
-   that stays quiet unless something is wrong. *Done after a month in which both were worth reading.*
+   that stays quiet unless something is wrong. The update's steps are in
+   `.claude/skills/update-dependencies/`. *Done after a month in which both were worth reading.*
 5. **Operations by request.** Fixed jobs you can ask for by phone: roll back the site, re-run photo
    enrichment, test-send a newsletter. *Done when you no longer need a laptop for routine work.*
 6. **Automatic merges** for the green lane, once earned.
