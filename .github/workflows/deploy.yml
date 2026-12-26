@@ -60,7 +60,7 @@ jobs:
           COMMIT: ${{ inputs.commit }}
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the full 40-character commit ID"; exit 1; }
-          git rev-list --first-parent HEAD | grep -x "$COMMIT" > /dev/null || { echo "::error::That commit was never the latest version of main"; exit 1; }
+          git rev-list --first-parent origin/main | grep -x "$COMMIT" > /dev/null || { echo "::error::That commit was never the latest version of main"; exit 1; }
           cp scripts/ci/check-live-site.js "$RUNNER_TEMP/"
           git checkout --detach "$COMMIT"
           # Older versions may not have this check, or may have an older one.
