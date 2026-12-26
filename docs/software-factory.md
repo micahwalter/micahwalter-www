@@ -8,7 +8,7 @@ the [factory log](factory-log.md).
 | 1. Checks | Done. Live since 2026-12-24, and **Checks passed** is required on `main` |
 | 2. Cover the scary parts | Done: newsletter tests, alarm emails (from the `aws` repo), lane labels, phone-size screenshots and a stricter live-site check |
 | 3. AI-DLC v2 pilot | v2.12.0 is installed and tried on a small fix. Next: run #10 through it in a new session |
-| 4. Scheduled upkeep | Started. The dependency update is written and has been run once by hand. Next: schedule it weekly, then the morning health check |
+| 4. Scheduled upkeep | Built. The dependency update runs on Mondays and the health check every morning. Next: a month of both being worth reading |
 | 5. Operations by request | Not started |
 | 6. Automatic merges | Not started, to be earned |
 
@@ -48,7 +48,7 @@ Everything that would let you trust that without watching is missing.
 | **Verify** | GitHub Actions: build, tests, workflow and CloudFormation checks | Working |
 | **Review** | Claude checks its own work, then one Lite Copilot review; Claude answers and fixes | Working |
 | **Ship** | You merge; GitHub Actions deploys, then checks the live site | Working |
-| **Operate** | Scheduled Claude tasks, plus fixed AWS jobs in GitHub Actions | Alarm emails only |
+| **Operate** | Scheduled Claude tasks, plus fixed AWS jobs in GitHub Actions | Alarm emails, morning health check, weekly package updates |
 | **Improve** | Monthly: what got reverted, what waited, which rule to tighten | Missing |
 
 Copilot is a useful second opinion because it's a different system from the one writing the code. It
@@ -110,7 +110,8 @@ Each step is useful by itself, and we can stop after any of them.
    size. *Done when you'd choose to use it again.*
 4. **Scheduled upkeep.** Start with two tasks: a weekly dependency update, and a morning health check
    that stays quiet unless something is wrong. The update's steps are in
-   `.claude/skills/update-dependencies/`. *Done after a month in which both were worth reading.*
+   `.claude/skills/update-dependencies/`. The health check is a GitHub Actions job, not a Claude task: cloud
+   sessions can't reach the live site, and a healthy day costs nothing. *Done after a month in which both were worth reading.*
 5. **Operations by request.** Fixed jobs you can ask for by phone: roll back the site, re-run photo
    enrichment, test-send a newsletter. *Done when you no longer need a laptop for routine work.*
 6. **Automatic merges** for the green lane, once earned.
