@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",
-    "compromise": "^14.21.0",
+    "compromise": "^14.22.0",
     "date-fns": "^4.4.0",
     "fathom-client": "^3.7.2",
     "gray-matter": "^4.0.3",
