@@ -67,13 +67,13 @@ export default function ExposuresGrid() {
         {items.map((exp) => (
           <li key={exp.issueNumber}>
             <Link href={`/exposures/${exp.issueNumber}`} className="group block">
-              <div className="aspect-[4/3] overflow-hidden bg-gray/10 mb-3">
+              <div className="mb-3">
                 {exp.folderName ? (
                   <CoverImage
                     folderName={exp.folderName}
                     filename={exposureCoverFilename(exp)}
                     alt={exp.title}
-                    className="w-full h-full object-cover transition-opacity group-hover:opacity-90"
+                    className="w-full h-auto transition-opacity group-hover:opacity-90"
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   />
                 ) : null}

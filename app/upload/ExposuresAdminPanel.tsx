@@ -140,7 +140,7 @@ export default function ExposuresAdminPanel({
                         folderName={photo.folderName}
                         filename={photoCoverFilename(photo)}
                         alt=""
-                        className="w-full h-full object-cover"
+                        containInBox
                         sizes="56px"
                       />
                     </div>
@@ -199,7 +199,7 @@ export default function ExposuresAdminPanel({
                       folderName={exp.folderName}
                       filename={exposureCoverFilename(exp)}
                       alt=""
-                      className="w-full h-full object-cover"
+                      containInBox
                       sizes="56px"
                     />
                   ) : null}

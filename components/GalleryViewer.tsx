@@ -268,7 +268,7 @@ export default function GalleryViewer({ photos }: Props) {
                 <img
                   src={`${CDN}${base(photo)}-400.webp`}
                   alt={photo.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                   loading="lazy"
                 />
               </button>

@@ -227,7 +227,7 @@ export default function UploadForm({ token, onSessionExpired }: UploadFormProps)
                 <img
                   src={item.previewUrl}
                   alt=""
-                  className="h-20 w-20 object-cover bg-gray/10 shrink-0"
+                  className="h-20 w-20 object-contain bg-gray/10 shrink-0"
                 />
                 <div className="flex-1 min-w-0 space-y-3">
                   <div className="flex items-start justify-between gap-3">
