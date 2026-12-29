@@ -10,6 +10,11 @@ function isExposureQueueRoute(routeKey, method, path) {
   return method === 'GET' && (path === '/exposure-queue' || path === '/exposure-queue/');
 }
 
+function isEnrichRoute(routeKey, method, path) {
+  if (routeKey === 'POST /{id}/enrich' || routeKey === 'POST /photos/{id}/enrich') return true;
+  return method === 'POST' && /^\/[^/]+\/enrich\/?$/.test(path);
+}
+
 function isReservedPhotoId(id) {
   return (
     !id ||
@@ -20,6 +25,7 @@ function isReservedPhotoId(id) {
 }
 
 module.exports = {
+  isEnrichRoute,
   isExposureQueueRoute,
   isReservedPhotoId,
 };

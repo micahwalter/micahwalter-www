@@ -3,6 +3,27 @@
 What was done, why, and what we learned. Newest first. The plan is in
 [software-factory.md](software-factory.md).
 
+## 2026-12-29: Step 5, tags and places for older photos
+
+**Built**
+
+- An **Add tags and place** button in the photo editor on the upload page, for photos that were never processed or
+  where processing failed. It keeps existing tags. It asks first, because a place becomes public and the editor
+  can't remove one.
+- It uses the page's passcode, so it needs no GitHub job or new GitHub permission. The photo API gets one new route
+  and permission to send events to the photo event bus.
+
+**Decided against**
+
+- A GitHub job for newsletter test sends. The upload page already has **Send test Exposure**, which only emails the
+  owner. The Exposure on Sunday, December 27 also went out normally, the first since the sending code changed.
+
+**Learned**
+
+- Look for an existing way to do something before planning a new one.
+
+**Known limit:** like the test send, the new route only exists in the main region, not the backup one.
+
 ## 2026-12-26: Step 5, rollback
 
 **Built**
