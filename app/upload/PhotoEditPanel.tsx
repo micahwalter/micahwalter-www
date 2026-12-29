@@ -52,7 +52,8 @@ export default function PhotoEditPanel({
   const [formError, setFormError] = useState("");
   const [saveOk, setSaveOk] = useState(false);
   const [testOk, setTestOk] = useState("");
-  const [enriching, setEnriching] = useState(false);
+  // Photos still being worked on. Kept per photo, so leaving one and coming back can't re-enable Save early.
+  const [enrichingIds, setEnrichingIds] = useState<string[]>([]);
   const [enrichResult, setEnrichResult] = useState("");
   // Which photo is open, so a slow result is never shown on a different one.
   const openId = useRef<string | null>(null);
@@ -84,7 +85,6 @@ export default function PhotoEditPanel({
       setFormError("");
       setSaveOk(false);
       setTestOk("");
-      setEnriching(false);
       setEnrichResult("");
       openId.current = id;
       setSelectedId(id);
@@ -173,6 +173,7 @@ export default function PhotoEditPanel({
     }
   }
 
+  const enriching = !!selectedId && enrichingIds.includes(selectedId);
   const busy = formLoading || saving || testing || enriching;
 
   async function handleExposureTest() {
@@ -210,7 +211,7 @@ export default function PhotoEditPanel({
       return;
     }
 
-    setEnriching(true);
+    setEnrichingIds((ids) => [...ids, id]);
     setFormError("");
     setSaveOk(false);
     setEnrichResult("");
@@ -218,22 +219,24 @@ export default function PhotoEditPanel({
       await requestEnrichment(id, token);
       for (let i = 0; i < 30; i++) {
         await new Promise((resolve) => setTimeout(resolve, 3000));
-        if (openId.current !== id) return;
         const photo = await getPhoto(id).catch(() => null);
-        if (!photo || openId.current !== id) continue;
-        if (photo.enrichmentStatus === "failed" && photo.updatedAt !== before) {
+        if (!photo) continue;
+        const failed = photo.enrichmentStatus === "failed" && photo.updatedAt !== before;
+        if (!failed && photo.enrichmentStatus !== "complete") continue;
+
+        setItems((prev) => prev.map((p) => (photoIdString(p) === id ? photo : p)));
+        if (openId.current !== id) return;
+        if (failed) {
           setPreview(photo);
           setFormError("Could not add tags and place. Please try again.");
           return;
         }
-        if (photo.enrichmentStatus !== "complete") continue;
 
         setPreview(photo);
         // Keep any tags typed but not saved yet.
         setTagsText((text) =>
           [...new Set([...parseTagsInput(text), ...(photo.tags || [])])].join(", "),
         );
-        setItems((prev) => prev.map((p) => (photoIdString(p) === id ? photo : p)));
         const place = [photo.city, photo.country].filter(Boolean).join(", ");
         setEnrichResult(
           place
@@ -244,18 +247,19 @@ export default function PhotoEditPanel({
         );
         return;
       }
+      if (openId.current !== id) return;
       setFormError("This is taking longer than usual. Open the photo again in a few minutes.");
     } catch (err) {
-      if (openId.current !== id) return;
       if (err instanceof PhotoApiError && err.status === 401) {
         clearAdminToken();
         onSessionExpired();
       }
+      if (openId.current !== id) return;
       setFormError(
         err instanceof PhotoApiError ? err.message : "Could not add tags and place. Please try again.",
       );
     } finally {
-      if (openId.current === id) setEnriching(false);
+      setEnrichingIds((ids) => ids.filter((x) => x !== id));
     }
   }
 
