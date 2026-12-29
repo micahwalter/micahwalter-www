@@ -43,6 +43,8 @@ interface ResponsiveImageProps {
   zoomable?: boolean;
   /** Constrain image to viewport height on desktop so the full image is visible without scrolling (Flickr-style) */
   viewportFit?: boolean;
+  /** Show the whole image inside a fixed-size parent box, without cropping */
+  containInBox?: boolean;
 }
 
 const SIZES = [400, 800, 1200];
@@ -73,6 +75,7 @@ export default function ResponsiveImage({
   height,
   zoomable = false,
   viewportFit = false,
+  containInBox = false,
 }: ResponsiveImageProps) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -133,19 +136,24 @@ export default function ResponsiveImage({
   // Calculate aspect ratio for placeholder if dimensions provided
   const aspectRatio = width && height ? (height / width) * 100 : undefined;
 
+  const baseClassName = containInBox ? `block w-full h-full ${className}` : className;
   const pictureClassName = zoomable && !isMobile
-    ? `${className} cursor-zoom-in hover:opacity-90 transition-opacity`
-    : className;
+    ? `${baseClassName} cursor-zoom-in hover:opacity-90 transition-opacity`
+    : baseClassName;
 
   // When viewportFit, constrain the image to viewport height on desktop so
   // the full image (portrait or landscape) is always visible without scrolling.
-  const imgStyle = viewportFit
+  const imgStyle = containInBox
+    ? { width: '100%', height: '100%' }
+    : viewportFit
     ? { width: '100%', height: 'auto' }
     : aspectRatio
       ? { aspectRatio: `${width} / ${height}`, width: '100%', height: 'auto' }
       : { width: '100%', height: 'auto' };
 
-  const imgClassName = viewportFit
+  const imgClassName = containInBox
+    ? 'object-contain'
+    : viewportFit
     ? 'object-contain md:max-h-[calc(100vh-180px)]'
     : 'object-cover';
 

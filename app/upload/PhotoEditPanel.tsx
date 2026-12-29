@@ -225,7 +225,7 @@ export default function PhotoEditPanel({
                       folderName={photo.folderName}
                       filename={photoCoverFilename(photo)}
                       alt=""
-                      className="w-full h-full object-cover"
+                      containInBox
                       sizes="56px"
                     />
                   </div>

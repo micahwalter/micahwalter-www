@@ -80,7 +80,7 @@ function PaginatedTootListInner({ toots }: PaginatedTootListProps) {
                           src={m.previewUrl || m.url}
                           alt={m.description || ""}
                           fill
-                          className="object-cover"
+                          className="object-contain"
                           sizes="(max-width: 645px) 50vw, 320px"
                         />
                       </div>

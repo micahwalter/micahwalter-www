@@ -200,7 +200,7 @@ export default function SearchBar({ isOpen, onClose }: SearchBarProps) {
                             <img
                               src={`${CDN_BASE}${hit.post.thumbnailUrl}`}
                               alt=""
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-contain"
                               loading="lazy"
                             />
                           </div>
