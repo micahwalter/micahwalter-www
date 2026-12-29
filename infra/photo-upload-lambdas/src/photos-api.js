@@ -5,6 +5,7 @@
  * Custom domain mapping key is `photos`, so public URLs are:
  *   GET/PATCH https://api.micahwalter.com/photos/...
  *   GET https://api.micahwalter.com/photos/exposure-queue (owner session)
+ *   POST https://api.micahwalter.com/photos/{id}/enrich (owner session)
  *   GET/POST/PATCH https://api.micahwalter.com/photos/galleries...
  * RouteKeys below are relative to that mapping (not prefixed with /photos).
  */
@@ -19,9 +20,10 @@ const {
   listExposureCandidates,
 } = require('./lib/photos-db');
 const { toPublicPhoto } = require('./lib/photo-dto');
-const { isExposureQueueRoute, isReservedPhotoId } = require('./lib/photo-api-routes');
+const { isEnrichRoute, isExposureQueueRoute, isReservedPhotoId } = require('./lib/photo-api-routes');
 const { buildExposureEmail } = require('./lib/exposure-email');
 const { emitNewsletterSendRequested } = require('./lib/newsletter-events');
+const { emitPhotoPendingEnrichment } = require('./lib/photo-events');
 const {
   getGallery,
   listGalleries,
@@ -289,6 +291,33 @@ exports.handler = async (event) => {
       );
 
       return json(200, { ok: true, message: 'Test Exposure queued' });
+    }
+
+    if (isEnrichRoute(routeKey, method, path)) {
+      const id = event.pathParameters?.id || path.split('/')[1];
+      if (isReservedPhotoId(id)) return json(404, { message: 'Not found' });
+
+      let body = {};
+      try {
+        body = JSON.parse(event.body || '{}');
+      } catch {
+        return json(400, { message: 'Invalid request body' });
+      }
+
+      try {
+        await requireAuth(event, body);
+      } catch (err) {
+        return json(401, { message: err.message });
+      }
+
+      const photo = await getPhoto(id);
+      if (!photo) return json(404, { message: 'Not found' });
+      if (photo.enrichmentStatus === 'complete') {
+        return json(400, { message: 'This photo already has its tags and place' });
+      }
+
+      await emitPhotoPendingEnrichment(photo.id);
+      return json(202, { ok: true });
     }
 
     if (isListRoute(routeKey, method, path)) {

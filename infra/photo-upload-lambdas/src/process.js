@@ -13,7 +13,6 @@ const {
   PutObjectCommand,
   DeleteObjectCommand,
 } = require('@aws-sdk/client-s3');
-const { EventBridgeClient, PutEventsCommand } = require('@aws-sdk/client-eventbridge');
 
 const { getSecret } = require('./lib/secrets');
 const { extractExif } = require('./lib/exif');
@@ -28,12 +27,11 @@ const {
 } = require('./lib/photo-defaults');
 const { putPhoto } = require('./lib/photos-db');
 const { writePhotoOg } = require('./lib/og-html');
+const { emitPhotoPendingEnrichment } = require('./lib/photo-events');
 
 const s3 = new S3Client({});
-const events = new EventBridgeClient({});
 
 const IMAGES_BUCKET = process.env.IMAGES_BUCKET;
-const EVENT_BUS_NAME = process.env.PHOTO_EVENT_BUS || 'photo-bus';
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 async function streamToBuffer(stream) {
@@ -43,16 +41,7 @@ async function streamToBuffer(stream) {
 
 async function emitEnrichmentEvent(photoId) {
   try {
-    await events.send(new PutEventsCommand({
-      Entries: [
-        {
-          EventBusName: EVENT_BUS_NAME,
-          Source: 'micahwalter.photos',
-          DetailType: 'PhotoPendingEnrichment',
-          Detail: JSON.stringify({ photoId: String(photoId) }),
-        },
-      ],
-    }));
+    await emitPhotoPendingEnrichment(photoId);
   } catch (err) {
     console.error(`Enrichment PutEvents failed for ${photoId}:`, err.message);
   }

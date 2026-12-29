@@ -374,6 +374,29 @@ export async function sendExposureTest(
   return res.json() as Promise<{ ok: boolean; message?: string }>;
 }
 
+/** Ask for suggested tags and a place. The work finishes in the background, usually within a minute. */
+export async function requestEnrichment(id: string | number, token: string): Promise<void> {
+  const res = await fetch(`${getPhotoApiBase()}/${id}/enrich`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ token }),
+  });
+
+  if (!res.ok) {
+    throw new PhotoApiError(
+      res.status === 401
+        ? "Your session expired. Please enter the passcode again."
+        : res.status === 400
+          ? "This photo already has its tags and place."
+          : "Could not add tags and place. Please try again.",
+      res.status,
+    );
+  }
+}
+
 /** Parse comma-separated tags into a trimmed string array. */
 export function parseTagsInput(value: string): string[] {
   return value

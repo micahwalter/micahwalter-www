@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
   clearAdminToken,
@@ -11,6 +11,7 @@ import {
   photoIdString,
   updatePhoto,
   sendExposureTest,
+  requestEnrichment,
   PhotoApiError,
   type PublicPhoto,
 } from "@/lib/photos-api";
@@ -51,6 +52,11 @@ export default function PhotoEditPanel({
   const [formError, setFormError] = useState("");
   const [saveOk, setSaveOk] = useState(false);
   const [testOk, setTestOk] = useState("");
+  // Photos still being worked on. Kept per photo, so leaving one and coming back can't re-enable Save early.
+  const [enrichingIds, setEnrichingIds] = useState<string[]>([]);
+  const [enrichResult, setEnrichResult] = useState("");
+  // Which photo is open, so a slow result is never shown on a different one.
+  const openId = useRef<string | null>(null);
 
   const loadList = useCallback(async (append = false, nextCursor?: string | null) => {
     if (!append) setListLoading(true);
@@ -79,6 +85,8 @@ export default function PhotoEditPanel({
       setFormError("");
       setSaveOk(false);
       setTestOk("");
+      setEnrichResult("");
+      openId.current = id;
       setSelectedId(id);
       try {
         const photo = await getPhoto(id);
@@ -114,7 +122,7 @@ export default function PhotoEditPanel({
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedId || saving) return;
+    if (!selectedId || saving || enriching) return;
     const trimmed = title.trim();
     if (!trimmed) {
       setFormError("Title cannot be empty.");
@@ -165,8 +173,11 @@ export default function PhotoEditPanel({
     }
   }
 
+  const enriching = !!selectedId && enrichingIds.includes(selectedId);
+  const busy = formLoading || saving || testing || enriching;
+
   async function handleExposureTest() {
-    if (!selectedId || testing || saving) return;
+    if (!selectedId || busy) return;
     setTesting(true);
     setFormError("");
     setTestOk("");
@@ -185,6 +196,70 @@ export default function PhotoEditPanel({
       }
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function handleEnrich() {
+    if (!selectedId || !preview || busy) return;
+    const id = selectedId;
+    const before = preview.updatedAt;
+    if (
+      !window.confirm(
+        "Add suggested tags and a place? If the original photo has a location, its city and a map accurate to about 1 km become public. You can't remove a place here.",
+      )
+    ) {
+      return;
+    }
+
+    setEnrichingIds((ids) => [...ids, id]);
+    setFormError("");
+    setSaveOk(false);
+    setEnrichResult("");
+    try {
+      await requestEnrichment(id, token);
+      for (let i = 0; i < 30; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const photo = await getPhoto(id).catch(() => null);
+        if (!photo) continue;
+        const failed = photo.enrichmentStatus === "failed" && photo.updatedAt !== before;
+        if (!failed && photo.enrichmentStatus !== "complete") continue;
+
+        setItems((prev) => prev.map((p) => (photoIdString(p) === id ? photo : p)));
+        if (openId.current !== id) return;
+        if (failed) {
+          setPreview(photo);
+          setFormError("Could not add tags and place. Please try again.");
+          return;
+        }
+
+        setPreview(photo);
+        // Keep any tags typed but not saved yet.
+        setTagsText((text) =>
+          [...new Set([...parseTagsInput(text), ...(photo.tags || [])])].join(", "),
+        );
+        const place = [photo.city, photo.country].filter(Boolean).join(", ");
+        setEnrichResult(
+          place
+            ? `Done. The place is ${place}.`
+            : photo.publicLatitude != null
+              ? "Done. A map was added, but no place name was found."
+              : "Done. No location was found for this photo.",
+        );
+        return;
+      }
+      if (openId.current !== id) return;
+      setFormError("This is taking longer than usual. Open the photo again in a few minutes.");
+    } catch (err) {
+      if (err instanceof PhotoApiError && err.status === 401) {
+        clearAdminToken();
+        onSessionExpired();
+      }
+      if (openId.current !== id) return;
+      setFormError(
+        err instanceof PhotoApiError ? err.message : "Could not add tags and place. Please try again.",
+      );
+    } finally {
+      setEnrichingIds((ids) => ids.filter((x) => x !== id));
     }
   }
 
@@ -370,10 +445,16 @@ export default function PhotoEditPanel({
             </p>
           )}
 
+          {enrichResult && (
+            <p className="text-sm text-charcoal" style={labelStyle}>
+              {enrichResult}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
-              disabled={formLoading || saving || testing || !selectedId}
+              disabled={busy || !selectedId}
               className="bg-charcoal text-cream px-8 py-3 text-sm tracking-wide hover:bg-charcoal/80 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               style={labelStyle}
             >
@@ -382,12 +463,23 @@ export default function PhotoEditPanel({
             <button
               type="button"
               onClick={handleExposureTest}
-              disabled={formLoading || saving || testing || !selectedId || !preview}
+              disabled={busy || !selectedId || !preview}
               className="border border-charcoal text-charcoal px-8 py-3 text-sm tracking-wide hover:bg-charcoal/5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               style={labelStyle}
             >
               {testing ? "Sending test…" : "Send test Exposure"}
             </button>
+            {preview && preview.enrichmentStatus !== "complete" && (
+              <button
+                type="button"
+                onClick={handleEnrich}
+                disabled={busy}
+                className="border border-charcoal text-charcoal px-8 py-3 text-sm tracking-wide hover:bg-charcoal/5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                style={labelStyle}
+              >
+                {enriching ? "Adding…" : "Add tags and place"}
+              </button>
+            )}
           </div>
         </form>
       )}

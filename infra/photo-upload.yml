@@ -237,6 +237,7 @@ Resources:
       - PhotosGetRoute
       - PhotosPatchRoute
       - PhotosExposureTestRoute
+      - PhotosEnrichRoute
       - PhotosExposureQueueRoute
     Properties:
       ApiId: !Ref PhotoApi
@@ -387,6 +388,9 @@ Resources:
               - Effect: Allow
                 Action: events:PutEvents
                 Resource: !Sub arn:aws:events:${AWS::Region}:${AWS::AccountId}:event-bus/${NewsletterEventBusName}
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !GetAtt PhotoEventBus.Arn
 
   AuthFn:
     Type: AWS::Lambda::Function
@@ -478,6 +482,7 @@ Resources:
           SITE_URL: !Ref SiteUrl
           ADMIN_EMAIL: !Ref AdminEmail
           NEWSLETTER_EVENT_BUS_NAME: !Ref NewsletterEventBusName
+          PHOTO_EVENT_BUS: !Ref PhotoEventBus
 
   PhotosPlaceIndex:
     Type: AWS::Location::PlaceIndex
@@ -692,6 +697,13 @@ Resources:
     Properties:
       ApiId: !Ref PhotoApi
       RouteKey: POST /{id}/exposure-test
+      Target: !Sub integrations/${PhotosApiIntegration}
+
+  PhotosEnrichRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref PhotoApi
+      RouteKey: POST /{id}/enrich
       Target: !Sub integrations/${PhotosApiIntegration}
 
   PhotosExposureQueueRoute:
